@@ -69,6 +69,8 @@ The browser exposes the same settings. The upload is sent only to the loopback A
 
 ## Current evaluation and limitations
 
-The pinned synthetic VCF benchmark and exact commands are recorded in [EVAL_REPORT.md](./EVAL_REPORT.md). Its held-out synthetic signature-recovery metric is not a patient/cohort result. No held-out TCGA performance claim is available. COSMIC, Reactome, NCBI, and CIViC source checksums and statuses are recorded in [DATA_MANIFEST.json](./DATA_MANIFEST.json); keep raw source files local and review their licenses before redistribution.
+The [Model evaluation](./EVAL_REPORT.md) panel separates the held-out synthetic signature-recovery benchmark from M03's exploratory TCGA BRCA histology feature-table AUROCs. The exploratory combined features did not improve over the baseline (delta −0.09625); matrix build/territory provenance and endpoint approval remain unresolved, so these results are not a validated predictive-lift gate or clinical claim. Exact measurements and commands are in [EVAL_REPORT.md](./EVAL_REPORT.md). COSMIC, Reactome, NCBI, CIViC, and hg19 reference checksums and limitations are recorded in [DATA_MANIFEST.json](./DATA_MANIFEST.json); keep raw source files local and review their licenses before redistribution.
+
+The generated visual direction and its application-specific overrides are documented in [design-system/clonalforecaster-med-03/MASTER.md](./design-system/clonalforecaster-med-03/MASTER.md) and [design-system/clonalforecaster-med-03/pages/dashboard.md](./design-system/clonalforecaster-med-03/pages/dashboard.md).
 
 **Research use only. Not intended for diagnosis, treatment selection, or clinical decision-making.**

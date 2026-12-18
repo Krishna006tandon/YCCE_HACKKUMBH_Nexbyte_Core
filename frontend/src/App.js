@@ -18,7 +18,7 @@ const descriptions={
   pathways:"Review input-dependent Reactome membership propagation.",
   evolution:"Review candidate VAF/CCF clusters and uncertainty; ancestry remains a hypothesis.",
   simulator:"Explore a user-defined relative-selection scenario, not a clinical forecast.",
-  benchmark:"Track the planned comparison against a canonical hotspot baseline.",
+  benchmark:"Review held-out synthetic signature recovery and exploratory TCGA BRCA feature-table metrics; no validated predictive lift is established.",
   evidence:"Review exact CIViC variant-and-disease records, or abstain when context is missing."
 };
 
@@ -135,6 +135,7 @@ function App(){
   const tableKey=(file?.name||"")+"|"+(data?.sample||"")+"|"+(data?.total||0);
 
   return <div className="shell">
+    <a className="skip-link" href="#main-content">Skip to analysis</a>
     <header className="app-header">
       <div className="brand-group"><div className="brand-mark" aria-hidden="true"><span/><span/><span/></div><div><h1>ClonalForecaster</h1><p>MED-03 · Cancer genomics</p></div></div>
       <div className="header-right"><span className="local-label"><i className="status-dot"/> Local workspace</span><span className="header-divider"/><span className="team-name">Team Nexbyte</span></div>
@@ -144,8 +145,8 @@ function App(){
         {groups.map(group=><div className="nav-group" key={group.label}><div className="nav-label">{group.label}</div><nav aria-label={group.label}>{group.items.map(([id,symbol,title])=><button type="button" key={id} className={"nav-item "+(active===id?"active":"")} aria-current={active===id?"page":undefined} onClick={()=>setActive(id)}><span className="nav-symbol" aria-hidden="true">{symbol}</span><span>{title}</span>{active===id&&<i/>}</button>)}</nav></div>)}
         <div className="sidebar-bottom"><span className="status-dot"/><div><strong>Research workspace</strong><p>Genomic input inspection</p></div></div>
       </aside>
-      <main className="workspace">
-        <div className="page-top"><div className="breadcrumb">Workbench <span>/</span> {current[2]}</div><div className={"dataset-status "+(data?"ready":"")}><i/>{fileState}</div></div>
+      <main className="workspace" id="main-content">
+        <div className="page-top"><div className="breadcrumb">Workbench <span>/</span> {current[2]}</div><div className={"dataset-status "+(data?"ready":"")} role="status" aria-live="polite"><i/>{fileState}</div></div>
         <div className="workspace-heading"><div><h2>{active==="overview"?"Cancer genomics overview":current[2]}</h2><p>{descriptions[active]}</p></div><button type="button" className="btn secondary export-btn" disabled={!data||busy} onClick={()=>exportInspection(data,hash)}><span aria-hidden="true">↓</span> Export inspection</button></div>
         {active==="overview"&&<>
           {!data&&<div className="hero-strip"><div className="hero-line"/><div><strong>Start with mutation calls</strong><span>Use a MAF or VCF. FASTQ, BAM and PDF reports are not accepted.</span></div><div className="hero-format"><span>.maf</span><span>.vcf</span></div></div>}

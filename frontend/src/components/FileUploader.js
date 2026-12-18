@@ -49,22 +49,28 @@ export default function FileUploader({
             <option value="">Not specified</option><option value="exome">Exome</option><option value="genome">Whole genome</option>
           </select>
         </label>
-        <label>Tumor purity (optional, 0–1)
-          <input type="number" min="0.01" max="1" step="0.01" value={purity} placeholder="e.g. 0.65" onChange={(e)=>onSettingsChange({purity:e.target.value})} disabled={busy}/>
-        </label>
-        <label>Disease context (exact CIViC label, optional)
-          <input type="text" maxLength="200" value={diseaseContext} placeholder="e.g. Breast Cancer" onChange={(e)=>onSettingsChange({diseaseContext:e.target.value})} disabled={busy}/>
-        </label>
       </div>
-      <div className="sample-field">
-        <input ref={copyNumberInput} type="file" accept=".tsv,text/tab-separated-values" hidden disabled={busy}
-          onChange={(e)=>{onSettingsChange({copyNumberFile:e.target.files[0]||null});e.target.value="";}}/>
-        <button className="btn secondary" type="button" disabled={busy} onClick={()=>copyNumberInput.current.click()}>
-          {copyNumberFile ? "Replace variant copy-number TSV" : "Add variant copy-number TSV (optional)"}
-        </button>
-        {copyNumberFile&&<small>Selected: {copyNumberFile.name}. Requires exact sample, locus, total CN, and variant multiplicity columns; no segment guessing.</small>}
-        <small>CN TSV schema: Tumor_Sample_Barcode, Chromosome, Start_Position, Reference_Allele, Tumor_Seq_Allele2, Total_Copy_Number, Variant_Multiplicity (tab-separated).</small>
-      </div>
+      <details className="advanced-settings" open={Boolean(purity || diseaseContext || copyNumberFile)}>
+        <summary>Optional purity, copy-number, and evidence context</summary>
+        <p>Purity and exact variant-level copy number are needed for CCF; VAF-proxy analysis remains available without them.</p>
+        <div className="analysis-settings">
+          <label>Tumor purity (optional, 0–1)
+            <input type="number" min="0.01" max="1" step="0.01" value={purity} placeholder="e.g. 0.65" onChange={(e)=>onSettingsChange({purity:e.target.value})} disabled={busy}/>
+          </label>
+          <label>Disease context (exact CIViC label, optional)
+            <input type="text" maxLength="200" value={diseaseContext} placeholder="e.g. Breast Cancer" onChange={(e)=>onSettingsChange({diseaseContext:e.target.value})} disabled={busy}/>
+          </label>
+        </div>
+        <div className="sample-field">
+          <input ref={copyNumberInput} type="file" accept=".tsv,text/tab-separated-values" hidden disabled={busy}
+            onChange={(e)=>{onSettingsChange({copyNumberFile:e.target.files[0]||null});e.target.value="";}}/>
+          <button className="btn secondary" type="button" disabled={busy} onClick={()=>copyNumberInput.current.click()}>
+            {copyNumberFile ? "Replace variant copy-number TSV" : "Add variant copy-number TSV (optional)"}
+          </button>
+          {copyNumberFile&&<small>Selected: {copyNumberFile.name}. Requires exact sample, locus, total CN, and variant multiplicity columns; no segment guessing.</small>}
+          <small>CN TSV schema: Tumor_Sample_Barcode, Chromosome, Start_Position, Reference_Allele, Tumor_Seq_Allele2, Total_Copy_Number, Variant_Multiplicity (tab-separated).</small>
+        </div>
+      </details>
       <button className="btn primary full" type="button" disabled={!file || busy} onClick={onAnalyze}>
         {busy ? "Running local research analysis…" : data ? "Analyze selected sample" : "Inspect and analyze mutation file"} <span aria-hidden="true">→</span>
       </button>

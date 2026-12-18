@@ -42,17 +42,17 @@ export function Pipeline({data,busy,mlResult,mlBusy,mlError}) {
     ? "Local inspection is available. Run the research engine for computed, partial, or unavailable module results."
     : "Choose a .maf or .vcf file. PDF and remote analysis are disabled.";
 
-  return <section className="panel pipeline"><PanelTitle title="Analysis workflow" sub="Live status from genomic input to ML findings."/>
+  return <section className="panel pipeline" aria-busy={busy||mlBusy}><PanelTitle title="Analysis workflow" sub="Live status from genomic input to local research modules."/>
     <div className="workflow-list">{stages.map(([name,status],i)=>{
       const isDone = status === "computed" || status === "Available";
-      const cls = isDone ? "good" : status === "Running" || status === "Inspecting" || status === "partial" ? "attention" : status === "Error" ? "attention" : i === 0 ? "attention" : "";
+      const cls = isDone ? "good" : status === "Running" || status === "Inspecting" || status === "partial" ? "attention" : status === "Error" ? "error" : status === "unavailable" ? "unavailable" : i === 0 ? "attention" : "";
       return <div className={"workflow-row "+(i===0?"first":"")} key={name}>
         <span className={"workflow-node "+(isDone?"done":"")}>{isDone?"✓":String(i+1).padStart(2,"0")}</span>
         <strong>{name}</strong>
         <span className={"stage-status "+cls}>{status}</span>
       </div>;
     })}</div>
-    <div className="workflow-note"><span className="status-dot"/> {note}</div>
+    <div className="workflow-note" role={mlError?"alert":"status"} aria-live={mlError?"assertive":"polite"}><span className="status-dot"/> {note}</div>
   </section>;
 }
 
@@ -174,10 +174,37 @@ export function SimulatorPanel({clones,forecast,selectionFactors,onFactorChange,
   </section>;
 }
 export function BenchmarkPanel() {
-  return <section className="panel"><PanelTitle title="Model evaluation" sub="Fresh synthetic signature recovery is reported separately from unavailable patient/cohort evaluation" tag="Research only"/>
-    <div className="table-scroll"><table className="mutation-table"><thead><tr><th>Measure</th><th>Top-10 hotspot baseline</th><th>Pathway network model</th></tr></thead><tbody>{["AUROC","C-index (where applicable)","Signature cosine similarity"].map(t=><tr key={t}><td>{t}</td><td>Not evaluated</td><td>Not evaluated</td></tr>)}</tbody></table></div>
-    <div className="pending-panel"><strong>No cohort performance claim</strong><p>TCGA BRCA labels and a matching indexed genome were unavailable for held-out patient/cohort evaluation. Synthetic VCF signature recovery is not a cohort AUROC/C-index.</p></div>
-  </section>;
+  return <div className="module-stack">
+    <section className="panel">
+      <PanelTitle title="Synthetic signature recovery" sub="Held-out synthetic VCF benchmark; not patient or cohort evidence" tag="24 synthetic VCFs"/>
+      <div className="metric-grid benchmark-metrics">
+        <Stat label="Known-weight cosine · mean" value="0.99028" description="Median 0.99947 · minimum 0.86600"/>
+        <Stat label="At least 0.90" value="23 / 24" description="95.83% of held-out synthetic inputs"/>
+        <Stat label="Reconstruction cosine · mean" value="0.99107" description="Spectrum reconstruction, not weight recovery"/>
+      </div>
+      <p className="fine-print">Synthetic mixtures used independent known weights and a separate development split. These software-recovery measurements do not establish clinical or cohort performance.</p>
+    </section>
+    <section className="panel">
+      <PanelTitle title="Exploratory TCGA BRCA feature-table evaluation" sub="Patient-disjoint ductal-versus-lobular histology split; endpoint approval is unconfirmed" tag="Exploratory only"/>
+      <div className="table-scroll"><table className="mutation-table">
+        <thead><tr><th>Held-out feature set</th><th>AUROC</th><th>Delta vs. baseline</th></tr></thead>
+        <tbody>
+          <tr><td>Team-defined 10-gene baseline</td><td>0.75625</td><td>0</td></tr>
+          <tr><td>COSMIC signature features only</td><td>0.64750</td><td>−0.10875</td></tr>
+          <tr><td>Reactome pathway features only</td><td>0.54750</td><td>−0.20875</td></tr>
+          <tr><td>Signature + Reactome features</td><td>0.66000</td><td>−0.09625</td></tr>
+        </tbody>
+      </table></div>
+      <div className="quality-grid evaluation-details">
+        <div className="quality-card"><strong>Matched labels</strong><p>250 samples · 199 ductal / 51 lobular</p></div>
+        <div className="quality-card"><strong>Held-out patients</strong><p>50 samples · 40 ductal / 10 lobular</p></div>
+        <div className="quality-card"><strong>Sample ID join</strong><p>275 / 275 matrix columns matched study samples</p></div>
+        <div className="quality-card"><strong>Matrix provenance</strong><p>Build and territory unresolved; 0 / 275 per-sample totals matched public GRCh37 SNP rows</p></div>
+      </div>
+      <p className="limitation"><strong>No positive lift:</strong> combined features were 0.09625 AUROC below the baseline on this exploratory holdout.</p>
+      <p className="fine-print">Seed 20261219; patient-disjoint 60/20/20 split (train 150, development 50, held-out 50). Signature penalty and model selection used development data; top-20 Reactome pathways were selected on training data. The baseline uses TP53, KRAS, NRAS, BRAF, PIK3CA, EGFR, PTEN, APC, ERBB2, and MYC. Matrix provenance is unresolved; this is not a validated predictive-lift gate or clinical result.</p>
+    </section>
+  </div>;
 }
 export function EvidencePanel({result,diseaseContext}) {
   const sources=[["CIViC","Official nightly clinical evidence summaries","https://civicdb.org/downloads/nightly/"],["COSMIC","Curated reference mutational signatures","https://cancer.sanger.ac.uk/signatures/"],["Reactome","Biological pathway knowledgebase","https://reactome.org/"]];
