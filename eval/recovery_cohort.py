@@ -413,6 +413,14 @@ def _mutation_gene_symbol(mutation: dict[str, Any], symbols: dict[str, str]) -> 
     return symbols.get(gene_id.strip())
 
 
+def _reference_check_passes(
+    mutation: dict[str, Any],
+    ref_flags: dict[int, bool | None],
+    reference_provided: bool,
+) -> bool:
+    return not reference_provided or ref_flags.get(id(mutation)) is True
+
+
 def _sigmoid_auc(labels: np.ndarray, scores: np.ndarray) -> float:
     if len(labels) != len(scores) or set(np.unique(labels)) != {0, 1}:
         raise ValueError("AUROC requires aligned scores and both binary classes")
@@ -638,14 +646,18 @@ def run_evaluation(
     genes_by_sample: dict[str, list[str]] = {sample_id: [] for sample_id in sample_ids}
     retained_mutations_by_sample: Counter[str] = Counter()
     skipped_build = 0
-    skipped_ref = 0
+    skipped_ref_mismatch = 0
+    skipped_ref_not_checkable = 0
     unmapped_gene_rows = 0
     for row in mutation_rows:
         if row.get("ncbiBuild") != "GRCh37":
             skipped_build += 1
             continue
-        if ref_flags.get(id(row)) is False:
-            skipped_ref += 1
+        if not _reference_check_passes(row, ref_flags, reference_2bit is not None):
+            if ref_flags.get(id(row)) is False:
+                skipped_ref_mismatch += 1
+            else:
+                skipped_ref_not_checkable += 1
             continue
         symbol = _mutation_gene_symbol(row, gene_symbols)
         if symbol is None:
@@ -839,7 +851,8 @@ def run_evaluation(
             "pathwayFeatureIds": selected_pathways,
             "mutationRowsExcluded": {
                 "nonGrch37Build": skipped_build,
-                "referenceMismatches": skipped_ref,
+                "referenceMismatches": skipped_ref_mismatch,
+                "referenceNotCheckable": skipped_ref_not_checkable,
                 "unmappedGeneRows": unmapped_gene_rows,
             },
         },

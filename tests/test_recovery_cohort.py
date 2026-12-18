@@ -10,6 +10,7 @@ from eval.recovery_cohort import (
     _load_gene_symbol_map,
     _label_samples,
     _mutation_gene_symbol,
+    _reference_check_passes,
     _predict,
     _select_pathways,
     _sigmoid_auc,
@@ -109,6 +110,15 @@ class RecoveryCohortTests(unittest.TestCase):
         self.assertEqual(symbols, {"7157": "TP53", "672": "KRAS"})
         self.assertEqual(_mutation_gene_symbol({"entrezGeneId": 7157}, symbols), "TP53")
         self.assertIsNone(_mutation_gene_symbol({"entrezGeneId": "unknown"}, symbols))
+
+    def test_reference_required_rows_must_have_a_concordant_ref_check(self):
+        concordant = {"sampleId": "sample-1"}
+        unavailable = {"sampleId": "sample-2"}
+        flags = {id(concordant): True, id(unavailable): None}
+
+        self.assertTrue(_reference_check_passes(concordant, flags, True))
+        self.assertFalse(_reference_check_passes(unavailable, flags, True))
+        self.assertTrue(_reference_check_passes(unavailable, flags, False))
 
 
 if __name__ == "__main__":
