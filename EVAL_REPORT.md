@@ -22,6 +22,8 @@ Known-weight cosine compares fitted mixture fractions with simulation truth. Rec
 
 ## Application and module validation
 
+- **Application revision exercised:** `882365b5c6421b4e439814fd426ffe8556932874` (`recovery/product`).
+
 Python tests cover MAF/VCF ingestion, SBS96 refitting, Reactome propagation, clone clustering, copy-number-adjusted CCF, user-assumption scenarios, CIViC exact-match/abstention, and API composition: `python -m pytest -q` reports 31 passed, 3 skipped, and 7 passing subtests. `python -m compileall -q engine eval tests` succeeded. A clean `npm ci --no-audit --no-fund` and `npm run build` both succeeded; no frontend test files are currently present.
 
 - **Browser-to-API MAF smoke:** a local synthetic `SMOKE_1` MAF was submitted with GRCh37/exome settings to the loopback API. HTTP 200 returned; the UI accepted matching run ID, selected sample, and 64-character original-file SHA-256. Signature and Reactome modules were computed; clone output was partial and explicitly VAF-proxy; forecast remained unavailable until a user supplied a clone factor.
