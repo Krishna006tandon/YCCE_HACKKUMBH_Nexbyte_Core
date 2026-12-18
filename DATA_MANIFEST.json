@@ -64,14 +64,63 @@
         "data_clinical_sample.txt",
         "data_clinical_patient.txt"
       ],
-      "status": "cohort_not_acquired",
+      "status": "acquired_local_api_cache",
       "verifiedApi": {
         "docsUrl": "https://www.cbioportal.org/api/v3/api-docs/public",
         "studyMetadata": "1084 samples; public MAF molecular profile exists.",
         "mutationFetch": "POST /api/molecular-profiles/{molecularProfileId}/mutations/fetch supports pageSize and pageNumber.",
         "clinicalFetch": "POST /api/studies/{studyId}/clinical-data/fetch supports SAMPLE/PATIENT, attributeIds, pageSize and pageNumber."
       },
-      "blocker": "GitHub raw files are LFS pointers and the LFS batch endpoint returned 404. The 509170131-byte study archive stalled and its partial transfer was removed. The public paginated API was verified on bounded pages, but the cohort is not downloaded. No indexed GRCh37 reference is available to derive context for returned mutations.",
+      "apiAcquisition": {
+        "acquiredAt": "2026-12-18T22:11:15.003958+00:00",
+        "cacheLocation": "Outside the repository in the local MED-03 data directory.",
+        "studySampleRows": 1084,
+        "matrixSampleColumns": 275,
+        "exactStudySampleIdIntersection": 275,
+        "sampleClinicalRows": 275,
+        "patientClinicalRows": 543,
+        "mutationRows": 28809,
+        "mutationBuildCounts": {
+          "GRCh37": 28807,
+          "GRCh38": 2
+        },
+        "mutationVariantTypeCounts": {
+          "SNP": 27425,
+          "DEL": 1045,
+          "INS": 339
+        },
+        "pagination": {
+          "studySamples": "3 pages, 500 per page",
+          "sampleClinical": "3 pages, 100 per page",
+          "patientClinical": "6 pages, 100 per page",
+          "mutations": "6 pages, 5000 per page"
+        },
+        "cacheArtifacts": [
+          {
+            "name": "study-samples",
+            "bytes": 13265,
+            "sha256": "640976f253883be7139b470c9237cacd2ae0eb8aabaa406922ffd8daca60355c"
+          },
+          {
+            "name": "sampleClinical",
+            "bytes": 4038,
+            "sha256": "6839c8022ad22f5b31a4d523cc5789aec11f092060750f8447ac0beb4964325b"
+          },
+          {
+            "name": "patientClinical",
+            "bytes": 3415,
+            "sha256": "6a638c4c31d3126b67c3d85a509a8d8327d6fe98664cd32e4a091b47901ed7f9"
+          },
+          {
+            "name": "mutations",
+            "bytes": 1553044,
+            "sha256": "ccba05c5a12a02a177601057eca02b710810d9b4da37ca1a95eac73b45fa5ea3"
+          }
+        ],
+        "histologyLabels": "250 concordant samples: 199 ductal and 51 lobular, cross-checked from sample detailed histology and patient ICD-O-3 codes.",
+        "evaluationKind": "Exploratory feature-table evaluation only; matrix build, territory and generation provenance remain unverified."
+      },
+      "blocker": "The stored matrix has exact cohort sample IDs but unverified generation/build/territory provenance and 0/275 per-sample totals matching the public GRCh37 SNP rows. The endpoint is not confirmed organizer-approved and the exploratory held-out combined model does not improve over the baseline.",
       "license": "TCGA data are subject to the Broad Institute GDAC TCGA Analysis Pipeline License; verify terms before redistribution."
     },
     {
@@ -114,13 +163,18 @@
     },
     {
       "name": "UCSC hg19 / GRCh37 indexed reference",
-      "sourceUrl": "https://hgdownload.soe.ucsc.edu/goldenPath/hg19/bigZips/hg19.fa.gz",
+      "sourceUrl": "https://hgdownload.soe.ucsc.edu/goldenPath/hg19/bigZips/latest/hg19.2bit",
       "genomeBuild": "GRCh37 / hg19",
       "territory": "whole genome",
-      "status": "not_acquired",
-      "remoteBytes": 948731419,
-      "validation": "Official UCSC endpoint returned HTTP 200 and application/gzip. No file was downloaded.",
-      "blocker": "C: had 2184892416 bytes free. The compressed download plus decompressed FASTA and index exceeds available disk capacity; no matching local indexed genome was found."
+      "localFile": "hg19.2bit",
+      "acquiredAt": "2026-12-19",
+      "lastModified": "2020-01-16T00:40:03Z",
+      "bytes": 841718057,
+      "sha256": "28d6940801379bf32420e38eb511a3040563df8111fcf256f0f2bcdae2e04a56",
+      "reader": "twobitreader==4.0.2",
+      "status": "verified_local",
+      "validation": "File size and SHA-256 verified; 2bit parser opened the assembly; chr1=249250621, chr2=243199373 and chrX=155270560 matched hg19; REF checks found 27003 concordant, 0 mismatches, 1804 not-checkable and 2 non-GRCh37 records. Uncheckable records were excluded from derived mutation features.",
+      "blocker": "This reference validates checkable public mutation records; it does not resolve the stored SBS96 matrix's undocumented source build or territory."
     }
   ]
 }

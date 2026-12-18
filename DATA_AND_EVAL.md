@@ -1,5 +1,5 @@
 # Data acquisition and fair evaluation
-Data owner Aryan starts acquisitions during M00. Do not commit restricted assets, patient data or model binaries. MED03_DATA_DIR outside repo. For each source record URL, release/build, territory, acquisition time, SHA256, bytes, license and file schema, prepare command in DATA_MANIFEST.json. All sources below candidates, not installed or validated.
+Do not commit restricted assets, patient data or model binaries. Keep MED03_DATA_DIR outside the repository. Record each source's URL, release/build, territory, acquisition time, SHA256, bytes, license, schema and current status in DATA_MANIFEST.json; that manifest is authoritative because some candidate assets below have since been acquired and validated.
 
 ## Priority 0 — signature reference and context
 - Existing archive docs/med03/Model1_Validation_Package.zip (private): validate_model1.py, synthetic fixture .maf/.vcf/FASTA, results. Extract in private workspace. Use annotated 11-base CONTEXT method for MAF (center reference, pyrimidine normalization, reverse complement). Do not run stored notebook blindly. Original supplied MAF not present; obtain from team.

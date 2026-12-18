@@ -1,44 +1,32 @@
 # MED-03 evaluation report
 
-**Status: research implementation; not ready to claim a patient/cohort benchmark or clinical performance.**
+**Status: research implementation. The exploratory cohort does not pass the predictive-lift gate; no clinical or generalizable performance claim is made.**
 
-## Reproducible signature benchmark
+## Synthetic signature benchmark
 
-- **Evaluated engine revision:** `6b19efb5bec9e46ef303957f1d65bc24277cbe35`
-- **Command:** `python -m eval.recovery_signatures --data-dir <MED03_DATA_DIR> --out <private-output.json>`
-- **Reference:** COSMIC v3.4 SBS, GRCh37 exome, 96 channels × 86 signatures; SHA-256 `519ad17a2cbd7310803c7ac1f00cb36fc7ca7807aeb54dcfc288fae14dbeccca`.
-- **Evaluation scope:** 24 held-out synthetic VCFs on the non-human `SIM` contig. Contexts and spectra are generated from the pinned signature matrix. The evaluation seed is separate from the development seed; the model-selection penalty was selected on development only.
-- **Selected penalty:** 4.0; development known-weight cosine mean 0.99898.
+- Engine `6b19efb5bec9e46ef303957f1d65bc24277cbe35`; command: `python -m eval.recovery_signatures --data-dir <MED03_DATA_DIR> --out <private-output.json>`.
+- COSMIC v3.4 SBS, GRCh37 exome, 96 × 86; SHA-256 `519ad17a2cbd7310803c7ac1f00cb36fc7ca7807aeb54dcfc288fae14dbeccca`. Penalty 4.0 selected on separate development mixtures.
+- 24 held-out synthetic VCFs on non-human `SIM`: known-weight cosine mean/median/min `0.99028 / 0.99947 / 0.86600`; `23/24 (95.83%) >=0.90`; reconstruction cosine mean `0.99107`. Known-weight and reconstruction cosine are distinct metrics.
 
-| Held-out synthetic metric | Result |
-|---|---:|
-| Known-weight cosine mean | 0.99028 |
-| Known-weight cosine median | 0.99947 |
-| Known-weight cosine minimum | 0.86600 |
-| Samples ≥ 0.90 known-weight cosine | 23 / 24 (95.83%) |
-| Reconstruction cosine mean | 0.99107 |
+## Exploratory TCGA BRCA feature table
 
-Known-weight cosine compares fitted mixture fractions with simulation truth. Reconstruction cosine compares observed and reconstructed spectra; the metrics are not interchangeable. This synthetic run does not establish human-coordinate annotation, patient performance, clinical utility, or the organizer's acceptance threshold.
+- Evaluator `1f2380c6e8f559137d958fa3dcd103a17408f68d`; command: `python -m eval.recovery_cohort --data-dir <local-reference-dir> --cache-dir <private-cache-dir> --reference-2bit <private-hg19.2bit> --out <private-aggregate.json>`.
+- cBioPortal `brca_tcga_pan_can_atlas_2018`: exact matrix-ID intersection `275/275` of 1,084 study samples; 28,809 mutation rows (28,807 GRCh37, 2 GRCh38). Concordant sample/patient histology labels: 250 (199 ductal, 51 lobular).
+- UCSC hg19 2bit: 841,718,057 bytes; SHA-256 `28d6940801379bf32420e38eb511a3040563df8111fcf256f0f2bcdae2e04a56`. REF check: 27,003 concordant, 1,804 not checkable and excluded, 0 mismatches; 2 non-GRCh37 excluded.
+- The stored matrix is 96 × 275, 58,481 bytes; SHA-256 `e8a0233c8c6d9398808be5cfcdf52c8bb3c67048634699c20d780f92e8e1ec79`. Build/territory/generation are undocumented; its column totals match public GRCh37 SNP rows for `0/275` samples (median delta +14; maximum absolute delta 1,447). Exact sample IDs alone do not establish matrix provenance.
+- Patient-disjoint seed `20261219`, 60/20/20: train 150 (119/31), development 50 (40/10), held-out 50 (40/10), ductal/lobular. Ten-gene baseline is team-defined (`TP53, KRAS, NRAS, BRAF, PIK3CA, EGFR, PTEN, APC, ERBB2, MYC`). Fresh COSMIC fits used the preselected development penalty 4.0 (cap 10); top-20 Reactome pathways selected on training only. L2 logistic C selected on development AUROC; final scaling/model fit used train+development.
 
-## Application and module validation
+| Held-out feature set | AUROC | Delta vs. baseline |
+|---|---:|---:|
+| 10-gene baseline | 0.75625 | 0 |
+| Signature only | 0.64750 | -0.10875 |
+| Reactome only | 0.54750 | -0.20875 |
+| Signature + Reactome | 0.66000 | -0.09625 |
 
-- **Application revision exercised:** `882365b5c6421b4e439814fd426ffe8556932874` (`recovery/product`).
+This is exploratory only: endpoint approval is unconfirmed, matrix provenance is unresolved, and combined features show negative lift. Sanitized aggregate: 10,251 bytes, SHA-256 `a08a5ae8241405d22cc9ba1ce66cec25d5e06390ca60a73cce31dd3c047aa8ca`; no sample IDs. Raw API caches and data assets remain outside Git.
 
-Python tests cover MAF/VCF ingestion, SBS96 refitting, Reactome propagation, clone clustering, copy-number-adjusted CCF, user-assumption scenarios, CIViC exact-match/abstention, and API composition: `python -m pytest -q` reports 31 passed, 3 skipped, and 7 passing subtests. `python -m compileall -q engine eval tests` succeeded. A clean `npm ci --no-audit --no-fund` and `npm run build` both succeeded; no frontend test files are currently present.
+## Application checks and limitations
 
-- **Browser-to-API MAF smoke:** a local synthetic `SMOKE_1` MAF was submitted with GRCh37/exome settings to the loopback API. HTTP 200 returned; the UI accepted matching run ID, selected sample, and 64-character original-file SHA-256. Signature and Reactome modules were computed; clone output was partial and explicitly VAF-proxy; forecast remained unavailable until a user supplied a clone factor.
-- **CLI VCF smoke:** a separate synthetic `SMOKE_2` VCF was analyzed with a matching copy-number sidecar, purity 0.7, and explicit `clone-2=1.5` factor. Signatures and Reactome were computed; clone status was partial with two CCF-valued clusters; one normalized relative-selection scenario was returned. It is an isolated synthetic plumbing check, not an independent sample-performance metric.
-- **Interactive scenario:** the browser rendered the explicit scenario table and fishplot for the supplied clone factor; relative fractions summed to one at every modeled step. The selector controls the displayed arbitrary step. No clinical prediction is made.
-
-All smoke inputs and generated outputs remained in the local temporary directory, outside Git. Product smoke checks are not part of the synthetic held-out signature metric above.
-
-## Cohort and evidence scope
-
-- **Held-out TCGA BRCA AUROC/C-index and baseline lift:** not evaluated. The cohort archive was not acquired and no matching indexed GRCh37 reference is available; no patient/cohort metric is claimed.
-- **CIViC:** official nightly evidence, variant, and molecular-profile TSV summaries are installed locally and checksummed. A synthetic exact `TP53 p.R175H` + `Breast Cancer` join returned CIViC evidence IDs 319 and 389. This tests matching only; it is not patient evidence or a therapy recommendation.
-- **Clones:** VAF clusters are proxies with read-count intervals. CCF is emitted only for variants with exact supplied total copy number, multiplicity, and declared tumor purity. Candidate ancestry is not proven.
-- **Scenarios:** deterministic normalized relative fractions under explicit user-supplied factors; arbitrary steps, no treatment names or patient outcome prediction.
-
-## Remaining limitations
-
-No indexed genome is installed; MAF/VCF context-dependent fitting requires validated per-record context or a compatible local reference. COSMIC ID83 indel fitting is unavailable. No validated longitudinal cohort, clone truth, response labels, or held-out cohort split is available. Local input data and derived sample-level outputs must remain outside Git.
+- Integrated baseline `a135420b3c03195445a45ccb661acbf43922c97b`; current `python -m pytest -q`: 43 passed, 7 subtests; `python -m compileall -q engine eval tests` passed. Prior frontend build and browser/API MAF smoke passed at `882365b5c6421b4e439814fd426ffe8556932874`; separate CLI VCF/CCF and normalized-scenario smoke passed.
+- CIViC exact-match test used synthetic `TP53 p.R175H`/Breast Cancer and returned IDs 319, 389; not patient evidence. Clone tree remains a hypothesis; CCF needs supplied purity/copy number. Scenarios are user-assumption simulations.
+- COSMIC ID83 remains unavailable. No organizer-approved endpoint, matrix provenance, longitudinal cohort, clone truth, or response labels are available. Keep patient-level inputs and outputs outside Git.

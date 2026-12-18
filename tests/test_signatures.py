@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
-from engine.signatures import REFERENCE_FILENAME, _channel_for_variant, _load_reference, analyze
+from engine.signatures import REFERENCE_FILENAME, _channel_for_variant, _load_reference, analyze, fit_counts
 
 
 DATA_DIR = Path(os.environ.get("MED03_DATA_DIR", "."))
@@ -66,6 +66,34 @@ class SignatureTests(unittest.TestCase):
         self.assertGreater(result["reconstructionCosine"], 0.98)
         self.assertNotIn("trueWeightCosine", result)
         self.assertEqual(result["indels"]["status"], "unavailable")
+
+    def test_labeled_count_vector_uses_the_same_refitter(self):
+        self.require_reference()
+        signature_index = self.signatures.index("SBS3")
+        observed = np.rint(self.matrix[:, signature_index] * 12000).astype(int)
+
+        result = fit_counts(
+            dict(zip(self.channels, observed.tolist())),
+            {
+                "genomeBuild": "GRCh37",
+                "territory": "exome",
+                "dataDir": str(DATA_DIR),
+                "modelSelectionPenalty": 4.0,
+            },
+        )
+
+        self.assertIn(result["status"], {"computed", "partial"})
+        self.assertEqual(sum(row["count"] for row in result["sbs96"]), int(observed.sum()))
+        self.assertGreater(result["reconstructionCosine"], 0.99)
+        self.assertNotIn("trueWeightCosine", result)
+
+    def test_count_vector_rejects_negative_or_nonfinite_values(self):
+        result = fit_counts(
+            {"A[C>A]A": -1},
+            {"genomeBuild": "GRCh37", "territory": "exome", "dataDir": str(DATA_DIR)},
+        )
+        self.assertEqual(result["status"], "unavailable")
+        self.assertIn("finite and non-negative", result["limitations"][0])
 
     def test_signature_cap_is_reported_as_partial(self):
         self.require_reference()
