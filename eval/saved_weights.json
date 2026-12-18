@@ -1,0 +1,10 @@
+{
+  "sha256": "36fe2876a061f8042acccab91864188e713b9cc67bef69b34c64e847a8b961ac",
+  "scope": "saved synthetic tables only",
+  "n": 80,
+  "signatures": 86,
+  "mean": 0.9315685469473722,
+  "median": 0.9983794598558302,
+  "minimum": 0.1285166001593433,
+  "at_least_0_90": 71
+}
