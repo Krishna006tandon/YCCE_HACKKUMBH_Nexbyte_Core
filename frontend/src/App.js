@@ -1,6 +1,7 @@
 import React,{useEffect,useState} from "react";
 import FileUploader from "./components/FileUploader";
 import MutationTable from "./components/MutationTable";
+import PdfReportPanel from "./components/PdfReportPanel";
 import {SummaryCards,Pipeline,SignaturePanel,ChromosomePanel,VariantClassPanel,AllelePanel,ReadinessPanel,PathwayPanel,EvolutionPanel,SimulatorPanel,BenchmarkPanel,EvidencePanel} from "./components/AnalysisPanels";
 import {MAX_FILE_SIZE,fileFormat,parseMutationText,fingerprint,exportInspection} from "./utils/mutationParser";
 
@@ -77,6 +78,7 @@ function App(){
           {!data&&<div className="hero-strip"><div className="hero-line"/><div><strong>Start with mutation calls</strong><span>Use a MAF or VCF. FASTQ, BAM and PDF reports are not accepted.</span></div><div className="hero-format"><span>.maf</span><span>.vcf</span></div></div>}
           {data&&<><div className="section-title"><h3>Input overview</h3><button type="button" className="text-button" onClick={()=>setActive("readiness")}>Data readiness →</button></div><SummaryCards data={data}/></>}
           <div className="upload-grid"><FileUploader file={file} busy={busy} error={error} data={data} onPick={pickFile} onAnalyze={analyzeFile} onClear={clearFile} onSample={changeSample}/><Pipeline data={data} busy={busy}/></div>
+          <PdfReportPanel/>
           {data?.skipped>0&&<div className="warning-message" role="status">{data.skipped.toLocaleString()} unreadable in-scope records skipped. Review input quality before proceeding.</div>}
           {!data&&<><div className="section-title"><h3>Input overview</h3><button type="button" className="text-button" onClick={()=>setActive("readiness")}>Data readiness →</button></div><SummaryCards data={data}/></>}
           <div className="two-columns"><SignaturePanel data={data} compact/><ChromosomePanel data={data}/></div>
@@ -86,7 +88,7 @@ function App(){
         {active==="variants"&&<MutationTable data={data} key={tableKey}/>}
         {active==="signatures"&&<div className="two-columns"><SignaturePanel data={data}/><VariantClassPanel data={data}/></div>}
         {active==="pathways"&&<PathwayPanel data={data}/>}
-        {active==="evolution"&&<EvolutionPanel data={data}/>}
+        {active==="evolution"&&<><EvolutionPanel data={data}/><section className="panel" style={{marginTop:"1rem"}}><div className="panel-heading"><div><h2>Clonal Evolution Tree &amp; Fishplot</h2><p>Subclone hierarchy and clonal dynamics visualization.</p></div></div><img src="/clonal_tree_and_fishplot.png" alt="Clonal Evolution Tree and Fishplot" style={{width:"100%",borderRadius:"8px",border:"1px solid rgba(148,163,184,0.2)"}}/></section></>}
         {active==="simulator"&&<SimulatorPanel/>}
         {active==="benchmark"&&<BenchmarkPanel/>}
         {active==="evidence"&&<EvidencePanel/>}
