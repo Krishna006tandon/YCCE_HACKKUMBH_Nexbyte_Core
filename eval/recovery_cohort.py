@@ -9,7 +9,6 @@ import hashlib
 import json
 import math
 import os
-import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -51,6 +50,7 @@ MUTATION_PAGE_SIZE = 5000
 MAX_API_PAGES = 100
 MAX_MUTATION_ROWS = 1_000_000
 USER_AGENT = "MED03-local-evaluation/1.0"
+GENE_INFO_FILENAME = "Homo_sapiens_gene_info_taxid9606.tsv"
 _EXPECTED_HG19_CHROM_LENGTHS = {
     "chr1": 249_250_621,
     "chr2": 243_199_373,
@@ -377,6 +377,42 @@ def _validate_hg19_2bit(
     }
 
 
+def _load_gene_symbol_map(data_dir: Path) -> dict[str, str]:
+    path = data_dir / GENE_INFO_FILENAME
+    if not path.is_file():
+        raise FileNotFoundError(f"Local NCBI human gene mapping is missing: {path.name}")
+    with path.open("r", encoding="utf-8-sig", newline="") as mapping_file:
+        rows = csv.reader(mapping_file, delimiter="\t")
+        header = next(rows, None)
+        if header is None or not {"#tax_id", "GeneID", "Symbol"}.issubset(header):
+            raise ValueError(f"NCBI gene mapping header is malformed: {path.name}")
+        tax_index = header.index("#tax_id")
+        gene_index = header.index("GeneID")
+        symbol_index = header.index("Symbol")
+        symbols: dict[str, str] = {}
+        for line_number, row in enumerate(rows, start=2):
+            if len(row) != len(header):
+                raise ValueError(f"NCBI gene mapping row {line_number} has the wrong number of columns")
+            gene_id = row[gene_index]
+            symbol = row[symbol_index].strip()
+            if row[tax_index] == "9606" and gene_id.isdigit() and symbol and symbol != "-":
+                symbols[gene_id] = symbol.upper()
+    if not symbols:
+        raise ValueError("NCBI gene mapping contains no human gene symbols")
+    return symbols
+
+
+def _mutation_gene_symbol(mutation: dict[str, Any], symbols: dict[str, str]) -> str | None:
+    gene_id = mutation.get("entrezGeneId")
+    if isinstance(gene_id, bool):
+        return None
+    if isinstance(gene_id, int):
+        gene_id = str(gene_id)
+    if not isinstance(gene_id, str) or not gene_id.strip().isdigit():
+        return None
+    return symbols.get(gene_id.strip())
+
+
 def _sigmoid_auc(labels: np.ndarray, scores: np.ndarray) -> float:
     if len(labels) != len(scores) or set(np.unique(labels)) != {0, 1}:
         raise ValueError("AUROC requires aligned scores and both binary classes")
@@ -598,6 +634,7 @@ def run_evaluation(
             "limitations": ["No local 2bit reference was provided; mutation REF concordance was not checked."],
         }
 
+    gene_symbols = _load_gene_symbol_map(data_dir)
     genes_by_sample: dict[str, list[str]] = {sample_id: [] for sample_id in sample_ids}
     retained_mutations_by_sample: Counter[str] = Counter()
     skipped_build = 0
@@ -610,12 +647,10 @@ def run_evaluation(
         if ref_flags.get(id(row)) is False:
             skipped_ref += 1
             continue
-        gene = row.get("gene")
-        symbol = gene.get("hugoGeneSymbol") if isinstance(gene, dict) else None
-        if not isinstance(symbol, str) or not symbol.strip() or symbol == "-":
+        symbol = _mutation_gene_symbol(row, gene_symbols)
+        if symbol is None:
             unmapped_gene_rows += 1
             continue
-        symbol = symbol.strip().upper()
         sample_id = row["sampleId"]
         genes_by_sample[sample_id].append(symbol)
         retained_mutations_by_sample[sample_id] += 1
@@ -792,6 +827,12 @@ def run_evaluation(
         "featureSpecification": {
             "canonicalGeneBaseline": list(CANONICAL_GENES),
             "baselineEncoding": "binary presence in matching GRCh37 cBioPortal mutation records",
+            "geneSymbolMapping": {
+                "file": GENE_INFO_FILENAME,
+                "bytes": (data_dir / GENE_INFO_FILENAME).stat().st_size,
+                "sha256": _sha256_file(data_dir / GENE_INFO_FILENAME),
+                "identifier": "cBioPortal Entrez Gene ID mapped to NCBI Gene_info Symbol",
+            },
             "signatureFeatures": "fresh non-negative fits of raw 96-channel matrix counts against aligned COSMIC v3.4",
             "signatureSolver": "existing engine.signatures.fit_counts; forward NNLS/BIC penalty 4.0, cap 10 (preselected on synthetic development data)",
             "pathwayFeatures": "existing degree-normalized Reactome gene-pathway propagation; top 20 selected by mean score on training patients only",

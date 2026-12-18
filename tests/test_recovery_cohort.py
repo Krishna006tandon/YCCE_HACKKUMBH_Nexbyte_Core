@@ -1,11 +1,15 @@
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 
 from eval.recovery_cohort import (
     _fit_logistic,
     _icdo_histology,
+    _load_gene_symbol_map,
     _label_samples,
+    _mutation_gene_symbol,
     _predict,
     _select_pathways,
     _sigmoid_auc,
@@ -91,6 +95,20 @@ class RecoveryCohortTests(unittest.TestCase):
         self.assertEqual(_icdo_histology("8500/3"), "ductal")
         self.assertEqual(_icdo_histology("8520/3"), "lobular")
         self.assertIsNone(_icdo_histology("8522/3"))
+
+    def test_entrez_gene_ids_map_through_human_ncbi_gene_info(self):
+        header = "#tax_id\tGeneID\tSymbol\n"
+        with TemporaryDirectory() as temporary_directory:
+            mapping_path = Path(temporary_directory) / "Homo_sapiens_gene_info_taxid9606.tsv"
+            mapping_path.write_text(
+                header + "9606\t7157\tTP53\n10090\t7157\tOTHER\n9606\t672\tKRAS\n",
+                encoding="utf-8",
+            )
+            symbols = _load_gene_symbol_map(Path(temporary_directory))
+
+        self.assertEqual(symbols, {"7157": "TP53", "672": "KRAS"})
+        self.assertEqual(_mutation_gene_symbol({"entrezGeneId": 7157}, symbols), "TP53")
+        self.assertIsNone(_mutation_gene_symbol({"entrezGeneId": "unknown"}, symbols))
 
 
 if __name__ == "__main__":
