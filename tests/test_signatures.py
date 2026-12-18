@@ -57,6 +57,22 @@ class SignatureTests(unittest.TestCase):
         self.assertNotIn("trueWeightCosine", result)
         self.assertEqual(result["indels"]["status"], "unavailable")
 
+    def test_signature_cap_is_reported_as_partial(self):
+        signature_index = self.signatures.index("SBS3")
+        observed = np.rint(self.matrix[:, signature_index] * 1200).astype(int)
+        result = analyze(
+            variants_from_spectrum(self.channels, observed),
+            {
+                "genomeBuild": "GRCh37",
+                "territory": "exome",
+                "dataDir": str(DATA_DIR),
+                "maxSignatures": 1,
+            },
+        )
+
+        self.assertEqual(result["status"], "partial")
+        self.assertTrue(any("configured 1-signature cap" in item for item in result["limitations"]))
+
     def test_build_and_territory_must_match_installed_reference(self):
         result = analyze([], {"genomeBuild": "GRCh38", "territory": "exome", "dataDir": str(DATA_DIR)})
         self.assertEqual(result["status"], "unavailable")

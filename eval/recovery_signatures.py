@@ -111,6 +111,8 @@ def _evaluate(
     weight_cosines: list[float] = []
     reconstruction_cosines: list[float] = []
     sample_results: list[dict[str, Any]] = []
+    fit_status_counts = {"computed": 0, "partial": 0}
+    partial_limitations: dict[str, int] = {}
     for sample in samples:
         started = time.perf_counter()
         fit = analyze(
@@ -123,8 +125,11 @@ def _evaluate(
             },
         )
         elapsed_ms = (time.perf_counter() - started) * 1000
-        if fit["status"] != "computed":
+        if fit["status"] not in fit_status_counts:
             raise RuntimeError(f"Synthetic sample {sample['sampleId']} fit returned {fit['status']}: {fit['limitations']}")
+        fit_status_counts[fit["status"]] += 1
+        for limitation in fit["limitations"]:
+            partial_limitations[limitation] = partial_limitations.get(limitation, 0) + 1
         predicted = np.zeros(len(signature_names), dtype=float)
         signature_indices = {name: index for index, name in enumerate(signature_names)}
         for weight in fit["weights"]:
@@ -143,12 +148,15 @@ def _evaluate(
                 "selectedSignatures": [weight["signature"] for weight in fit["weights"]],
                 "elapsedMs": elapsed_ms,
                 "status": fit["status"],
+                "limitations": fit["limitations"],
             }
         )
     return (
         {
             "knownWeightCosine": _metric_summary(weight_cosines),
             "reconstructionCosine": _metric_summary(reconstruction_cosines),
+            "fitStatusCounts": fit_status_counts,
+            "partialLimitations": partial_limitations,
         },
         sample_results,
     )

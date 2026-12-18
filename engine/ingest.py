@@ -243,7 +243,7 @@ def _parse_maf(
         "chrom": _maf_column(header, ("Chromosome",)),
         "pos": _maf_column(header, ("Start_Position",)),
         "ref": _maf_column(header, ("Reference_Allele",)),
-        "alt": _maf_column(header, ("Tumor_Seq_Allele2", "Tumor_Seq_Allele1")),
+        "alt": _maf_column(header, ("Tumor_Seq_Allele2",)),
     }
     missing = [key for key, index in required.items() if index is None]
     if missing:
@@ -487,7 +487,26 @@ def _parse_vcf(
                     vaf = _parse_fraction(af_values[alt_index - 1], "FORMAT/AF")
                 except InputValidationError:
                     _unique_warning(warnings, f"Invalid FORMAT/AF at VCF line {line_number}")
-            variant = _base_variant(chrom, pos, ref, alt, sample_id or "", None, None, None, filter_value, alt_count, depth, vaf)
+            has_called_genotype = genotype and genotype not in {".", "./.", ".|."}
+            if not has_called_genotype and (
+                (alt_count is not None and alt_count == 0) or (alt_count is None and vaf == 0)
+            ):
+                skipped += 1
+                continue
+            variant = _base_variant(
+                chrom,
+                pos,
+                ref,
+                alt,
+                sample_id or "",
+                info_values.get("GENE") or info_values.get("SYMBOL"),
+                info_values.get("HGVSP") or info_values.get("PROTEIN_CHANGE"),
+                info_values.get("CONSEQUENCE"),
+                filter_value,
+                alt_count,
+                depth,
+                vaf,
+            )
             if variant["id"] in seen:
                 skipped += 1
                 _unique_warning(warnings, f"Skipped duplicate VCF locus/allele at {variant['id']}")
@@ -542,7 +561,8 @@ def parse_input(
     Context comes only from validated input annotation or a matching local,
     indexed reference. No network access or inferred read counts are used.
     """
-    del optional_copy_number
+    if optional_copy_number is not None:
+        raise InputValidationError("Copy-number input is not supported until its local schema is defined")
     if not isinstance(raw_bytes, bytes) or not raw_bytes:
         raise InputValidationError("Input file is empty")
     if len(raw_bytes) > MAX_INPUT_BYTES:

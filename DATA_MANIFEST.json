@@ -1,0 +1,98 @@
+{
+  "manifestVersion": "1.0",
+  "dataDirectoryEnvironmentVariable": "MED03_DATA_DIR",
+  "rawAndDerivedDataPolicy": "Keep all reference and cohort files outside Git worktrees. Do not copy patient-level inputs or evaluation samples into the repository.",
+  "sources": [
+    {
+      "name": "COSMIC v3.4 SBS GRCh37 exome signatures",
+      "sourceUrl": "https://raw.githubusercontent.com/SigProfilerSuite/SigProfilerAssignment/v1.1.5/SigProfilerAssignment/data/Reference_Signatures/GRCh37/COSMIC_v3.4_SBS_GRCh37_exome.txt",
+      "release": "SigProfilerAssignment v1.1.5; COSMIC v3.4",
+      "genomeBuild": "GRCh37",
+      "territory": "exome",
+      "acquiredAt": "2026-12-19T02:11:44+05:30",
+      "downloadCommand": "curl.exe -L --fail -o \"$env:MED03_DATA_DIR\\COSMIC_v3.4_SBS_GRCh37_exome.txt\" https://raw.githubusercontent.com/SigProfilerSuite/SigProfilerAssignment/v1.1.5/SigProfilerAssignment/data/Reference_Signatures/GRCh37/COSMIC_v3.4_SBS_GRCh37_exome.txt",
+      "localFile": "COSMIC_v3.4_SBS_GRCh37_exome.txt",
+      "bytes": 166615,
+      "sha256": "519ad17a2cbd7310803c7ac1f00cb36fc7ca7807aeb54dcfc288fae14dbeccca",
+      "schema": "Tab-delimited; 96 trinucleotide channels by 86 signatures.",
+      "validation": "96 unique contexts, finite nonnegative values, all column totals within 0.001 of one.",
+      "status": "verified",
+      "license": "SigProfilerAssignment repository is MIT-licensed. Embedded COSMIC data terms are not independently verified; keep local and verify before redistribution."
+    },
+    {
+      "name": "Reactome NCBI pathway mapping",
+      "sourceUrl": "https://reactome.org/download/current/NCBI2Reactome_All_Levels.txt",
+      "release": "Current endpoint; source Last-Modified 2026-12-15",
+      "acquiredAt": "2026-12-19T02:15:12+05:30",
+      "downloadCommand": "curl.exe -L --fail -o \"$env:MED03_DATA_DIR\\NCBI2Reactome_All_Levels.txt\" https://reactome.org/download/current/NCBI2Reactome_All_Levels.txt",
+      "localFile": "NCBI2Reactome_All_Levels.txt",
+      "bytes": 97796006,
+      "sha256": "09ab89374eaf19f5998f23c3c5fa02fffb89c231390ea5926c2a8867d3d04278",
+      "derivedHumanFile": "NCBI2Reactome_Homo_sapiens_All_Levels.txt",
+      "derivedBytes": 19593972,
+      "derivedSha256": "885be819a07c4c6a49bfc985c04fe89fa8f0104784fb5b4eac6b86745912ed6d",
+      "schema": "Six tab-separated columns without header: NCBI Gene ID, Reactome pathway ID, URL, pathway name, evidence code, species.",
+      "validation": "786432 source rows; 161935 human-only derived rows; each row has six fields.",
+      "status": "verified",
+      "license": "Reactome database data are CC0; attribution encouraged."
+    },
+    {
+      "name": "NCBI human gene_info mapping",
+      "sourceUrl": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/GENE_INFO/Mammalia/Homo_sapiens.gene_info.gz",
+      "release": "NCBI FTP current; source Last-Modified 2026-12-18T11:10:03Z",
+      "acquiredAt": "2026-12-19T02:12:07+05:30",
+      "downloadCommand": "curl.exe -L --fail -o \"$env:MED03_DATA_DIR\\Homo_sapiens.gene_info.gz\" https://ftp.ncbi.nlm.nih.gov/gene/DATA/GENE_INFO/Mammalia/Homo_sapiens.gene_info.gz",
+      "localFile": "Homo_sapiens.gene_info.gz",
+      "bytes": 5185904,
+      "sha256": "2fbd54440bd990977a345038290a632dcdc84514a785dd6f95d8994719162047",
+      "derivedHumanFile": "Homo_sapiens_gene_info_taxid9606.tsv",
+      "derivedBytes": 35411346,
+      "derivedSha256": "1c34514904f3b531cde890e9807f43f29b875d95816ac3054adc744b28dc4d77",
+      "schema": "Gzip-compressed tab-separated NCBI gene_info with a 16-column header.",
+      "validation": "194230 decompressed records; 194157 tax_id 9606 records in the derived file; 73 non-human records excluded.",
+      "status": "verified",
+      "license": "Follow NCBI data policies and review third-party content exclusions."
+    },
+    {
+      "name": "TCGA BRCA PanCancer Atlas 2018 mutations and clinical data",
+      "sourceUrl": "https://github.com/cBioPortal/datahub/tree/master/public/brca_tcga_pan_can_atlas_2018",
+      "studyUrl": "https://www.cbioportal.org/api/studies/brca_tcga_pan_can_atlas_2018",
+      "release": "brca_tcga_pan_can_atlas_2018",
+      "expectedGenomeBuild": "hg19 / GRCh37",
+      "expectedFiles": [
+        "data_mutations.txt",
+        "data_clinical_sample.txt",
+        "data_clinical_patient.txt"
+      ],
+      "status": "cohort_not_acquired",
+      "verifiedApi": {
+        "docsUrl": "https://www.cbioportal.org/api/v3/api-docs/public",
+        "studyMetadata": "1084 samples; public MAF molecular profile exists.",
+        "mutationFetch": "POST /api/molecular-profiles/{molecularProfileId}/mutations/fetch supports pageSize and pageNumber.",
+        "clinicalFetch": "POST /api/studies/{studyId}/clinical-data/fetch supports SAMPLE/PATIENT, attributeIds, pageSize and pageNumber."
+      },
+      "blocker": "GitHub raw files are LFS pointers and the LFS batch endpoint returned 404. The 509170131-byte study archive stalled and its partial transfer was removed. The public paginated API was verified on bounded pages, but the cohort is not downloaded. No indexed GRCh37 reference is available to derive context for returned mutations.",
+      "license": "TCGA data are subject to the Broad Institute GDAC TCGA Analysis Pipeline License; verify terms before redistribution."
+    },
+    {
+      "name": "CIViC accepted evidence items",
+      "sourceUrl": "https://civicdb.org/releases",
+      "apiDocsUrl": "https://docs.civicdb.org/en/latest/api.html",
+      "releaseDocsUrl": "https://docs.civicdb.org/en/latest/using/data_releases.html",
+      "expectedFile": "EvidenceItems.tsv",
+      "status": "not_acquired",
+      "blocker": "The release path returned a 1745-byte HTML application shell instead of a TSV. A minimal documented GraphQL POST returned HTTP 400. No data file was accepted or validated.",
+      "license": "CIViC released data are CC0 1.0 per official release licensing."
+    },
+    {
+      "name": "UCSC hg19 / GRCh37 indexed reference",
+      "sourceUrl": "https://hgdownload.soe.ucsc.edu/goldenPath/hg19/bigZips/hg19.fa.gz",
+      "genomeBuild": "GRCh37 / hg19",
+      "territory": "whole genome",
+      "status": "not_acquired",
+      "remoteBytes": 948731419,
+      "validation": "Official UCSC endpoint returned HTTP 200 and application/gzip. No file was downloaded.",
+      "blocker": "C: had 2184892416 bytes free. The compressed download plus decompressed FASTA and index exceeds available disk capacity; no matching local indexed genome was found."
+    }
+  ]
+}

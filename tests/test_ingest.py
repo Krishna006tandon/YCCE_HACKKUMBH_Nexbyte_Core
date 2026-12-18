@@ -73,15 +73,26 @@ class IngestTests(unittest.TestCase):
             "##fileformat=VCFv4.2\n"
             "##INFO=<ID=CTX,Number=1,Type=String,Description=\"Validated local context\">\n"
             "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
-            "SIM\t1\t.\tC\tT\t.\tPASS\tCTX=ACA\n"
+            "SIM\t1\t.\tC\tT\t.\tPASS\tCTX=ACA;GENE=TP53\n"
             "SIM\t2\t.\tC\tA\t.\tPASS\tCTX=AAA\n"
         ).encode()
 
         parsed = parse_input(vcf, "annotated.vcf", "synthetic-sample")
 
         self.assertEqual(parsed["variants"][0]["context"], "ACA")
+        self.assertEqual(parsed["variants"][0]["gene"], "TP53")
         self.assertIsNone(parsed["variants"][1]["context"])
         self.assertEqual(parsed["qc"]["contextualizedSnvs"], 1)
+
+    def test_vcf_without_called_gt_does_not_keep_zero_alt_read_records(self):
+        vcf = (
+            "##fileformat=VCFv4.2\n"
+            "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS1\n"
+            "1\t10\t.\tC\tT\t.\tPASS\t.\tAD:DP\t40,0:40\n"
+        ).encode()
+
+        with self.assertRaisesRegex(InputValidationError, "No valid variants"):
+            parse_input(vcf, "sample.vcf", "S1")
 
     def test_maf_rejects_build_conflicts_and_invalid_context_is_not_used(self):
         maf = (
@@ -133,6 +144,8 @@ class IngestTests(unittest.TestCase):
             parse_input(b"#CHROM", "sample.vcf", "S1", "GRCh99")
         with self.assertRaisesRegex(InputValidationError, "Only .maf and .vcf"):
             parse_input(b"data", "sample.txt", "S1")
+        with self.assertRaisesRegex(InputValidationError, "Copy-number input is not supported"):
+            parse_input(b"data", "sample.maf", "S1", optional_copy_number=b"unversioned")
 
 
 if __name__ == "__main__":

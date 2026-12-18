@@ -39,8 +39,8 @@ class PathwayTests(unittest.TestCase):
                     "GeneID",
                     "Symbol",
                     "LocusTag",
-                    "Synonyms",
                     "dbXrefs",
+                    "Synonyms",
                     "chromosome",
                     "map_location",
                     "description",
@@ -87,7 +87,7 @@ class PathwayTests(unittest.TestCase):
         self.assertIn("ATM", repair["networkGenes"])
         self.assertTrue(all(edge["sourceVersion"] == result["sourceVersion"] for edge in result["edges"]))
 
-    def test_unmapped_input_is_partial_and_never_reported_as_computed_absence(self):
+    def test_unmapped_only_input_is_unavailable_not_computed_absence(self):
         result = analyze([{"gene": "NOT_A_GENE"}], {"dataDir": str(self.data_dir)})
 
         self.assertEqual(result["status"], "unavailable")

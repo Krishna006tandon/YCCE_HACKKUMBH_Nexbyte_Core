@@ -95,7 +95,6 @@ def _select_and_fit(
     max_signatures: int,
 ) -> tuple[list[int], np.ndarray, np.ndarray]:
     channels, signature_count = matrix.shape
-    observations = max(1, int(counts.sum()))
 
     def criterion(residual_sum_squares: float, parameter_count: int) -> float:
         mean_square_error = max(residual_sum_squares / channels, np.finfo(float).tiny)
@@ -218,6 +217,12 @@ def analyze(variants: list[dict[str, Any]], config: dict[str, Any]) -> dict[str,
         status = "partial"
         limitations.append(
             f"SBS96 fit used {contextual_count} of {snv_count} SNVs with validated context"
+        )
+    max_signatures = int(config.get("maxSignatures", 10))
+    if len(selected) == max_signatures and max_signatures < len(signatures):
+        status = "partial"
+        limitations.append(
+            f"Forward selection reached the configured {max_signatures}-signature cap; additional signatures may be underfit"
         )
     return {
         "status": status,

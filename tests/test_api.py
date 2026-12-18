@@ -1,0 +1,57 @@
+import hashlib
+import tempfile
+import unittest
+from pathlib import Path
+
+from engine.api import analyze_bytes
+from engine.ingest import InputValidationError
+
+
+class AnalysisServiceTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.data_dir = Path(self.temp.name)
+        self.maf = (
+            "Hugo_Symbol\tChromosome\tStart_Position\tReference_Allele\tTumor_Seq_Allele2"
+            "\tTumor_Sample_Barcode\tCONTEXT\tNCBI_Build\n"
+            "TP53\t17\t10\tC\tT\tS1\tACA\tGRCh37\n"
+        ).encode()
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_analysis_service_returns_partial_modules_and_original_hash(self):
+        result = analyze_bytes(
+            self.maf,
+            "sample.maf",
+            "S1",
+            "GRCh37",
+            territory="exome",
+            data_dir=self.data_dir,
+        )
+
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual(result["sampleId"], "S1")
+        self.assertEqual(result["inputSha256"], hashlib.sha256(self.maf).hexdigest())
+        self.assertEqual(result["result"]["inspection"]["variantCount"], 1)
+        self.assertEqual(result["result"]["signatures"]["status"], "unavailable")
+        self.assertEqual(result["result"]["pathways"]["status"], "unavailable")
+        self.assertEqual(result["result"]["clones"]["status"], "unavailable")
+        self.assertTrue(result["limitations"])
+        self.assertIsNone(result["result"]["signatures"]["reconstructionCosine"])
+
+    def test_invalid_purity_is_rejected_before_analysis(self):
+        for purity in (0.0, -0.1, 1.01, float("nan")):
+            with self.subTest(purity=purity):
+                with self.assertRaisesRegex(InputValidationError, r"purity must be in"):
+                    analyze_bytes(self.maf, "sample.maf", "S1", purity=purity, data_dir=self.data_dir)
+
+    def test_invalid_territory_and_empty_sample_are_rejected(self):
+        with self.assertRaisesRegex(InputValidationError, "territory must be"):
+            analyze_bytes(self.maf, "sample.maf", "S1", territory="unknown", data_dir=self.data_dir)
+        with self.assertRaisesRegex(InputValidationError, "sampleId must be non-empty"):
+            analyze_bytes(self.maf, "sample.maf", " ", data_dir=self.data_dir)
+
+
+if __name__ == "__main__":
+    unittest.main()
