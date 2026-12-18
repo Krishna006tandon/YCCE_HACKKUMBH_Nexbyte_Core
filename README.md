@@ -1,6 +1,6 @@
 # ClonalForecaster
 
-**MED-03 | Team Nexbyte | YCCE Hackkumbh**
+**MED-03 | Team Nexbyte_Core | YCCE Hackkumbh**
 
 Somatic Mutational Signatures, Clonal Evolution and Cancer Resistance Forecaster
 

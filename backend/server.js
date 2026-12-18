@@ -180,6 +180,40 @@ app.get("/api/signatures/:sampleId", async (req, res) => {
   }
 });
 
+// Live model benchmark metrics (COSMIC HQ90, Cisplatin RF vs Ridge, 272 Multi-Drug)
+app.get("/api/metrics/baseline", async (req, res) => {
+  try {
+    const { data } = await axios.get(`${PYTHON_API}/metrics/baseline`, { timeout: 15000 });
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: "Failed to fetch baseline metrics", details: err.response?.data || err.message });
+  }
+});
+
+// Live 2-clone Lotka-Volterra / ODE therapy-rotation simulation
+app.post("/api/simulate-therapy", async (req, res) => {
+  try {
+    const { data } = await axios.post(`${PYTHON_API}/simulate-therapy`, req.body || {}, { timeout: 15000 });
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: "Simulation failed", details: err.response?.data || err.message });
+  }
+});
+
+// Grounded CIVIC / COSMIC / Reactome evidence + top model features
+app.get("/api/evidence", async (req, res) => {
+  try {
+    const genes = typeof req.query.genes === "string" ? req.query.genes : "";
+    const { data } = await axios.get(`${PYTHON_API}/evidence`, {
+      params: genes ? { genes } : {},
+      timeout: 10000,
+    });
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: "Failed to fetch grounded evidence", details: err.response?.data || err.message });
+  }
+});
+
 // Fetch Analysis History from MongoDB
 app.get("/api/history", async (req, res) => {
   try {

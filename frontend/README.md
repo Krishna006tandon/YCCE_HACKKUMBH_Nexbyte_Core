@@ -1,6 +1,6 @@
 # ClonalForecaster
 
-**MED-03 | Team Nexbyte | YCCE Hackkumbh**
+**MED-03 | Team Nexbyte_Core | YCCE Hackkumbh**
 
 Somatic Mutational Signatures, Clonal Evolution and Cancer Resistance Forecaster
 
@@ -125,4 +125,4 @@ VCF record counts describe file rows, and allele fractions are sample-specific. 
 
 ## Contributors
 
-Developed by **Team Nexbyte** for the MED-03 problem statement at YCCE Hackkumbh.
+Developed by **Team Nexbyte_Core** for the MED-03 problem statement at YCCE Hackkumbh.
