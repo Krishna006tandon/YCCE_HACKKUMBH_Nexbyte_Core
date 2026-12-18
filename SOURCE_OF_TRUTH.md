@@ -26,17 +26,17 @@ A owns engine/api.py, engine/ingest.py, engine/signatures.py, engine/pathways.py
 ## 4. Module register (MVP)
 | ID | Deliverable | Owner | State at audit | Completion evidence |
 |---|---|---|---|---|
-| M00 | safe branch & local recovery | Aryan | blocked until local setup | clean branch, diff, secret ignored/revoked, initial meaningful commit |
-| M01 | MAF/VCF parser / sample / context / VAF | A | partial local inspection | forward/reverse context fixture, true genotype and sample isolation |
-| M02 | live upload + API response + stale guard | A/B | unverified | original file -> API -> UI; invalid/unavailable/stale cases |
-| M03 | SBS96, indel supported where reference available | A | stored weights only | freshly generated synthetic VCF -> weight metrics; ID83 if supported |
-| M04 | network & pathway aggregation | A | absent | pinned map/network, input-dependent scored pathways, provenance |
-| M05 | candidate clone clusters/tree | B | unsafe remote heuristic | VAF/CCF clustering, uncertainty, ancestry constraints, no fake VAF |
-| M06 | bounded scenario and fishplot | B | unsafe remote heuristic | deterministic scenario from observed clone fractions + explicit assumptions |
-| M07 | evidence and dashboard | B | partial UI only | exact matched evidence, unknown when no match; no clinical inference |
-| M08 | evaluation vs baseline | A | blocked data | matched held-out IDs, shared splits, AUROC lift + ablation, no leakage |
-| M09 | offline install/run/QA | Aryan/Codex | unverified | two independent files, offline UI/CLI, time, freeze |
-| M10 | pitch + report | Aryan/Codex | draft | one-page EVAL_REPORT and live demo readiness |
+| M00 | safe branch & local recovery | Aryan | recovery/product isolated at the verified recovery baseline; no main changes | product commit and clean staged review recorded at integration |
+| M01 | MAF/VCF parser / sample / context / VAF | A | implemented; parser and engine tests pass | selected-sample ingestion, context handling and real read-count/VAF tests |
+| M02 | live upload + API response + stale guard | A/B | synthetic MAF browser-to-loopback API path verified; stale-response guard implemented but race not separately exercised | original bytes, run ID, selected sample and SHA-256 checked before rendering |
+| M03 | SBS96, indel supported where reference available | A | synthetic held-out SBS96 benchmark verified on engine revision `6b19efb`; ID83 unavailable | fresh synthetic VCF pipeline and distinct development/evaluation seeds; no patient metric |
+| M04 | network & pathway aggregation | A | Reactome pathway scores computed in browser and CLI smoke inputs; no STRING claim | pinned local Reactome mapping and input-dependent results |
+| M05 | candidate clone clusters/tree | B | VAF-proxy clusters shown in browser; sidecar/purity VCF path emits CCF in CLI smoke | uncertainty intervals, explicit ancestry hypothesis, copy-number-adjusted CCF tests |
+| M06 | bounded scenario and fishplot | B | user-factor scenario normalized in browser and CLI; interactive fishplot verified | explicit hypothetical factors, normalized relative fractions, arbitrary steps |
+| M07 | evidence and dashboard | B | exact CIViC match/abstention tests and synthetic join verified; no patient evidence | exact variant+disease records and research-only presentation |
+| M08 | evaluation vs baseline | A | blocked by missing matched cohort archive, indexed reference and eligible labels | no held-out TCGA AUROC/C-index or baseline lift claimed |
+| M09 | offline install/run/QA | Aryan/Codex | clean npm install/build and separate browser MAF + CLI VCF smoke paths verified; packaged offline workflow not independently tested | reproducible local startup documented; sample files and outputs kept outside Git |
+| M10 | pitch + report | Aryan/Codex | evaluation report updated with measured results and actual smoke checks; freeze not declared | report distinguishes synthetic metrics from unavailable cohort results |
 Update as actual commits/tests arrive. Do not mark done from code existence.
 
 ## 5. Timebox (remaining R hours; 8h planned; rebase relative to confirmed cutoff)

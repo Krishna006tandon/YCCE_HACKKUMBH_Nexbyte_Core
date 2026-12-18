@@ -22,72 +22,30 @@ export function SummaryCards({data}) {
 }
 
 export function Pipeline({data,busy,mlResult,mlBusy,mlError}) {
-  const inputStatus = busy ? "Checking" : data ? "Complete" : "Awaiting file";
-  const sigStatus = mlBusy
-    ? "Running"
-    : mlResult
-    ? mlResult.cosmic_signatures
-      ? "Complete"
-      : "No match"
-    : mlError
-    ? "Failed"
-    : "Pending";
-  const pathwayStatus = mlBusy
-    ? "Running"
-    : mlResult
-    ? mlResult.matched_genes?.length > 0
-      ? "Complete"
-      : "0 matched"
-    : mlError
-    ? "Failed"
-    : "Pending";
-  const clonalStatus = mlBusy
-    ? "Running"
-    : mlResult?.clonal_evolution?.nodes
-    ? "Complete"
-    : mlError
-    ? "Failed"
-    : "Pending";
-  const resistanceStatus = mlBusy
-    ? "Running"
-    : mlResult?.cisplatin_prediction
-    ? "Complete"
-    : mlError
-    ? "Failed"
-    : "Pending";
-  const evidenceStatus = mlBusy
-    ? "Running"
-    : mlResult
-    ? mlResult.dbSaved
-      ? "Complete"
-      : "Ready"
-    : mlError
-    ? "Failed"
-    : "Pending";
-
+  const moduleStatus=(name)=>mlBusy?"Running":mlResult?.result?.[name]?.status|| (mlError?"Error":"Awaiting run");
   const stages = [
-    ["Input inspection", inputStatus],
-    ["Signature fitting", sigStatus],
-    ["Pathway mapping", pathwayStatus],
-    ["Clonal reconstruction", clonalStatus],
-    ["Resistance forecasting", resistanceStatus],
-    ["Evidence verification", evidenceStatus],
+    ["Input inspection", busy ? "Inspecting" : data ? "Available" : "Awaiting file"],
+    ["SBS96 / COSMIC fit", moduleStatus("signatures")],
+    ["Reactome mapping", moduleStatus("pathways")],
+    ["Candidate clone clusters", moduleStatus("clones")],
+    ["User-defined scenario", moduleStatus("forecast")],
+    ["Exact CIViC evidence", moduleStatus("evidence")],
   ];
 
   const note = mlError
-    ? `ML pipeline error: ${mlError}`
+    ? `Local engine error: ${mlError}`
     : mlBusy
-    ? "Running live FastAPI models (signatures, clonal tree & drug resistance)…"
+    ? "Running local research analysis; uploads are sent only to the loopback API."
     : mlResult
-    ? `Pipeline complete · ${mlResult.matched_genes?.length || 0} model genes matched · Cisplatin ${mlResult.cisplatin_prediction?.status || "N/A"}${mlResult.dbSaved ? " · Saved to MongoDB" : ""}.`
+    ? `Engine response ${mlResult.status} · ${mlResult.result.inspection.variantCount} variants · SHA-256 verified for this file and sample.`
     : data
-    ? "Input inspection complete. Waiting for ML response."
-    : "Start with a .maf, .vcf, or .pdf file to run the live pipeline.";
+    ? "Local inspection is available. Run the research engine for computed, partial, or unavailable module results."
+    : "Choose a .maf or .vcf file. PDF and remote analysis are disabled.";
 
   return <section className="panel pipeline"><PanelTitle title="Analysis workflow" sub="Live status from genomic input to ML findings."/>
     <div className="workflow-list">{stages.map(([name,status],i)=>{
-      const isDone = status === "Complete";
-      const cls = isDone ? "good" : status === "Running" || status === "Checking" ? "attention" : status === "Failed" ? "attention" : i === 0 ? "attention" : "";
+      const isDone = status === "computed" || status === "Available";
+      const cls = isDone ? "good" : status === "Running" || status === "Inspecting" || status === "partial" ? "attention" : status === "Error" ? "attention" : i === 0 ? "attention" : "";
       return <div className={"workflow-row "+(i===0?"first":"")} key={name}>
         <span className={"workflow-node "+(isDone?"done":"")}>{isDone?"✓":String(i+1).padStart(2,"0")}</span>
         <strong>{name}</strong>
@@ -98,12 +56,21 @@ export function Pipeline({data,busy,mlResult,mlBusy,mlError}) {
   </section>;
 }
 
-export function SignaturePanel({data,compact=false}) {
+export function SignaturePanel({data,signature,compact=false}) {
   const max=Math.max(1,...SBS_TYPES.map(t=>data?.counts[t]||0));
+  const max96=Math.max(1,...(signature?.sbs96||[]).map(row=>row.count));
   return <section className="panel"><PanelTitle title="Substitution spectrum" sub="Six pyrimidine-normalized single-base classes" tag="SBS6"/>
     {data?<div className="spectrum">{SBS_TYPES.map((type,i)=><div className="spectrum-row" key={type}><span className="mono">{type}</span><div className="bar-track"><div style={{width:(data.counts[type]/max*100)+"%",background:sbsColors[i]}}/></div><strong>{formatCount(data.counts[type])}</strong></div>)}</div>:<Empty symbol="▥">Counts are calculated after file inspection.</Empty>}
     <p className="fine-print">Descriptive SBS6 counts, not COSMIC signature weights. SBS96 requires reference sequence context.</p>
-    {!compact&&<div className="pending-panel"><strong>Signature fitting</strong><p>SBS96 / indel signature exposures and cosine similarity will appear after the reference matching engine is integrated.</p></div>}
+    {signature&&<div className="research-result">
+      <div className="result-status"><strong>SBS96 refitting</strong><span className={"status-pill "+signature.status}>{signature.status}</span></div>
+      {signature.method&&<p className="fine-print">{signature.method} · {signature.sourceVersion}</p>}
+      {signature.sbs96?.length>0&&<><h3>Observed SBS96 channel counts</h3><div className="sbs96-grid">{signature.sbs96.map(row=><div key={row.channel} title={`${row.channel}: ${row.count}`}><span>{row.channel}</span><i style={{height:`${Math.max(2,100*row.count/max96)}%`}}/><strong>{row.count}</strong></div>)}</div></>}
+      {signature.weights?.length>0&&<><h3>Fitted COSMIC weights</h3><div className="weight-list">{[...signature.weights].sort((a,b)=>b.fraction-a.fraction).map(row=><div key={row.signature}><span>{row.signature}</span><div className="bar-track"><div style={{width:`${100*row.fraction}%`}}/></div><strong>{(100*row.fraction).toFixed(1)}%</strong></div>)}</div></>}
+      <p className="fine-print">Reconstruction cosine: {signature.reconstructionCosine==null?"unavailable":Number(signature.reconstructionCosine).toFixed(4)}. This measures spectrum reconstruction, not known-weight recovery.</p>
+      {[...(signature.limitations||[]),...(signature.indels?.limitations||[])].map((item,index)=><p className="limitation" key={index}>{item}</p>)}
+    </div>}
+    {!signature&&!compact&&<div className="pending-panel"><strong>No engine result</strong><p>Inspect a file and run the local engine. A missing compatible reference remains explicitly unavailable.</p></div>}
   </section>;
 }
 
@@ -155,29 +122,75 @@ export function ReadinessPanel({data,hash}) {
   </div>;
 }
 
-export function PathwayPanel({data}) {
+export function PathwayPanel({data,result}) {
   return <div className="two-columns">
     <section className="panel"><PanelTitle title="Annotated genes" sub="Most frequent gene labels in the selected input"/>{data?.topGenes.length?<div className="gene-list">{data.topGenes.map(g=><div key={g.name}><span>{g.name}</span><div className="bar-track"><div style={{width:(100*g.count/data.topGenes[0].count)+"%"}}/></div><strong>{g.count}</strong></div>)}</div>:<Empty title="No annotated genes available">A MAF with gene annotations is needed for this view.</Empty>}<p className="fine-print">Frequency is not pathogenicity, gene importance or pathway enrichment.</p></section>
-    <section className="panel"><PanelTitle title="Pathway disruption" sub="Network and enrichment results" tag="Pending"/><Empty title="Pathway results not available">Connect the pathway annotation and network analysis module to populate these results.</Empty><div className="pending-panel"><strong>Reference sources</strong><p>Reactome pathways and STRING interactions will support network analysis.</p></div></section>
+    <section className="panel"><PanelTitle title="Reactome pathway membership" sub="Degree-normalized gene–pathway propagation" tag={result?.status||"Awaiting run"}/>
+      {!result||result.status==="unavailable"?<Empty title="Pathway result unavailable">{(result?.limitations||["Run the local engine on an input with gene annotations."]).join(" ")}</Empty>:<>
+        <div className="pathway-list">{result.items.map(item=><article className="pathway-item" key={item.id}>
+          <div className="result-status"><strong>{item.name}</strong><span>{Number(item.score).toFixed(3)}</span></div>
+          <div className="bar-track"><div style={{width:`${100*item.score}%`}}/></div>
+          <p><strong>Direct input genes:</strong> {item.directGenes.join(", ")||"None"}</p>
+          <p><strong>Propagated membership genes:</strong> {item.networkGenes.join(", ")||"None"}</p>
+          <a href={item.evidenceUrl} target="_blank" rel="noreferrer">Reactome source ↗</a>
+        </article>)}</div>
+        {(result.limitations||[]).map((item,index)=><p className="limitation" key={index}>{item}</p>)}
+      </>}
+    </section>
   </div>;
 }
 
-export function EvolutionPanel({data}) {
-  return <div className="two-columns"><section className="panel"><PanelTitle title="Clonal evolution tree" sub="Ancestry and inferred trunk / branch populations" tag="Pending"/><Empty title="Clonal reconstruction not available" symbol="Y">A clonal inference result is needed to draw the tree. Allele fractions alone cannot establish ancestry.</Empty><div className="pending-panel"><strong>Required inputs</strong><p>Coverage, tumor purity, copy number and an inference model.</p></div></section><AllelePanel data={data}/></div>;
+export function EvolutionPanel({data,result}) {
+  return <div className="two-columns"><section className="panel"><PanelTitle title="Candidate clonal clusters" sub="Measured fractions, uncertainty, and explicit ancestry caveats" tag={result?.status||"Awaiting run"}/>
+    {!result||result.status==="unavailable"?<Empty title="Clone inference unavailable" symbol="Y">{(result?.limitations||["Read-count or VAF input is required."]).join(" ")}</Empty>:<>
+      <div className="clone-list">{result.nodes.map(node=><article className="clone-item" key={node.id}><div className="result-status"><strong>{node.label}</strong><span>{node.prevalenceType==="ccf"?"CCF":"VAF proxy"} · {(100*node.prevalence).toFixed(1)}%</span></div>
+        <p>{node.variantCount} variants · genes: {node.genes.join(", ")||"unannotated"} · interval {(100*node.intervalLow).toFixed(1)}–{(100*node.intervalHigh).toFixed(1)}%</p>
+        {node.parentId&&<small>Candidate parent: {node.parentId} (hypothesis, not proven ancestry)</small>}
+      </article>)}</div>
+      {(result.limitations||[]).map((item,index)=><p className="limitation" key={index}>{item}</p>)}
+    </>}
+  </section><AllelePanel data={data}/></div>;
 }
-export function SimulatorPanel() {
-  return <section className="panel"><PanelTitle title="Treatment resistance forecast" sub="Compare modeled clonal populations over treatment scenarios" tag="Pending"/><Empty title="No forecast results available" symbol="↑">The resistance forecasting model must return a validated scenario before a trajectory is displayed.</Empty><div className="metric-grid">{["Initial resistant fraction","Forecast fraction","Relative cell population","Scenario"].map(x=><Stat key={x} label={x} value="—" description="Not calculated"/>)}</div><p className="fine-print">No therapy recommendations or patient-specific forecasts are produced by local inspection.</p></section>;
-}
-export function BenchmarkPanel() {
-  return <section className="panel"><PanelTitle title="Model comparison" sub="Evaluate the network approach against the hotspot baseline" tag="Awaiting evaluation"/>
-    <div className="table-scroll"><table className="mutation-table"><thead><tr><th>Measure</th><th>Top-10 hotspot baseline</th><th>Pathway network model</th></tr></thead><tbody>{["AUROC","C-index (where applicable)","Signature cosine similarity"].map(t=><tr key={t}><td>{t}</td><td>Not evaluated</td><td>Not evaluated</td></tr>)}</tbody></table></div>
-    <div className="pending-panel"><strong>Signature recovery target ≥ 0.90 cosine similarity</strong><p>Evaluation methodology, held-out results and actual comparisons will be documented in EVAL_REPORT.md.</p></div>
+export function SimulatorPanel({clones,forecast,selectionFactors,onFactorChange,onRun,busy}) {
+  const nodes=clones?.nodes||[];
+  return <section className="panel"><PanelTitle title="Relative-selection scenario" sub="User-defined hypothetical selection factors over arbitrary steps" tag={forecast?.status||"Awaiting assumptions"}/>
+    {clones?.status==="unavailable"||!nodes.length?<Empty title="Scenario unavailable" symbol="↑">A measured clone cluster result is required. No drug ranking or outcome is inferred.</Empty>:<>
+      <div className="scenario-factors"><p>Enter a relative selection factor per clone. Unspecified clones stay at 1.0; values are not drug effects.</p>
+        {nodes.map(node=><label key={node.id}>{node.label} ({node.id})
+          <input type="number" min="0.01" max="10" step="0.05" placeholder="1.0 baseline" value={selectionFactors[node.id]??""} onChange={(e)=>onFactorChange(node.id,e.target.value)}/>
+        </label>)}
+        <button type="button" className="btn primary" disabled={busy||!Object.keys(selectionFactors).length} onClick={onRun}>Run hypothetical scenario</button>
+      </div>
+      {forecast?.status==="unavailable"?<p className="limitation">{forecast.limitations.join(" ")}</p>:forecast?.scenarios?.map(scenario=><div className="scenario-result" key={scenario.name}>
+        <strong>{scenario.name}</strong><span>Simulated · not observed clinical progression · relative fractions</span>
+        <div className="scenario-table"><div><strong>Clone</strong>{scenario.timepoints.map(t=><strong key={t}>Step {t}</strong>)}</div>
+          {scenario.series.map(row=><div key={row.cloneId}><strong>{row.cloneId}</strong>{row.values.map((value,index)=><span key={index}>{(100*value).toFixed(1)}%</span>)}</div>)}
+        </div>
+        {scenario.assumptions.map((item,index)=><p className="fine-print" key={index}>{item}</p>)}
+      </div>)}
+      {(forecast?.limitations||[]).map((item,index)=><p className="limitation" key={index}>{item}</p>)}
+    </>}
+    <p className="fine-print">Simulations are deterministic illustrations of explicit user assumptions, not clinical predictions or treatment recommendations.</p>
   </section>;
 }
-export function EvidencePanel() {
-  const sources=[["COSMIC","Curated reference mutational signatures","https://cancer.sanger.ac.uk/signatures/"],["CIViC","Cancer variant interpretation evidence","https://civicdb.org/"],["Reactome","Biological pathway knowledgebase","https://reactome.org/"],["STRING","Protein interaction networks","https://string-db.org/"],["DepMap","Cancer dependency research data","https://depmap.org/portal/"],["GDSC","Drug sensitivity research data","https://www.cancerrxgene.org/"]];
+export function BenchmarkPanel() {
+  return <section className="panel"><PanelTitle title="Model evaluation" sub="Fresh synthetic signature recovery is reported separately from unavailable patient/cohort evaluation" tag="Research only"/>
+    <div className="table-scroll"><table className="mutation-table"><thead><tr><th>Measure</th><th>Top-10 hotspot baseline</th><th>Pathway network model</th></tr></thead><tbody>{["AUROC","C-index (where applicable)","Signature cosine similarity"].map(t=><tr key={t}><td>{t}</td><td>Not evaluated</td><td>Not evaluated</td></tr>)}</tbody></table></div>
+    <div className="pending-panel"><strong>No cohort performance claim</strong><p>TCGA BRCA labels and a matching indexed genome were unavailable for held-out patient/cohort evaluation. Synthetic VCF signature recovery is not a cohort AUROC/C-index.</p></div>
+  </section>;
+}
+export function EvidencePanel({result,diseaseContext}) {
+  const sources=[["CIViC","Official nightly clinical evidence summaries","https://civicdb.org/downloads/nightly/"],["COSMIC","Curated reference mutational signatures","https://cancer.sanger.ac.uk/signatures/"],["Reactome","Biological pathway knowledgebase","https://reactome.org/"]];
   return <section className="panel"><PanelTitle title="Evidence library" sub="Reference resources for downstream analysis"/>
+    {result&&<div className="research-result"><div className="result-status"><strong>Exact CIViC evidence match</strong><span className={"status-pill "+result.status}>{result.status}</span></div>
+      <p className="fine-print">Disease context: {diseaseContext||"not provided"} · {result.sourceVersion||"No local CIViC reference"}</p>
+      {result.items?.length?result.items.map(item=><article className="evidence-item" key={`${item.id}-${item.variant}`}><div className="result-status"><strong>{item.gene} {item.variant}</strong><span>CIViC {item.id} · Level {item.evidenceLevel||"not stated"}</span></div>
+        <p><strong>Disease:</strong> {item.disease} · <strong>Direction:</strong> {item.direction||"not stated"} · <strong>Therapy in record:</strong> {item.drug||"none stated"}</p>
+        <p>{item.description}</p><a href={item.url} target="_blank" rel="noreferrer">Open exact evidence record ↗</a>
+      </article>):<Empty title={result.status==="unavailable"?"Evidence unavailable":"No exact match; evidence unknown"}>{(result.limitations||[]).join(" ")}</Empty>}
+      {(result.limitations||[]).map((item,index)=><p className="limitation" key={index}>{item}</p>)}
+    </div>}
     <div className="source-grid">{sources.map(([name,desc,url])=><a key={name} href={url} target="_blank" rel="noreferrer" className="source-card"><div><strong>{name}</strong><span aria-hidden="true">↗</span></div><p>{desc}</p><small>Open resource</small></a>)}</div>
-    <p className="fine-print">These are reference links, not verified evidence attached to a submitted variant. Variant-level evidence retrieval is pending.</p>
+    <p className="fine-print">Only exact single-variant profile + disease matches are displayed. No match is unknown evidence, not proof of no evidence. Research use only.</p>
   </section>;
 }

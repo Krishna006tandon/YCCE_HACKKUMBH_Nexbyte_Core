@@ -1,8 +1,12 @@
 import React, { useRef, useState } from "react";
 import { formatBytes } from "../utils/mutationParser";
 
-export default function FileUploader({ file, busy, error, data, onPick, onAnalyze, onClear, onSample }) {
+export default function FileUploader({
+  file, copyNumberFile, busy, error, data, genomeBuild, territory, purity, diseaseContext,
+  onSettingsChange, onPick, onAnalyze, onClear, onSample
+}) {
   const input = useRef(null);
+  const copyNumberInput = useRef(null);
   const [dragging, setDragging] = useState(false);
   return (
     <section className="panel upload-panel">
@@ -34,10 +38,37 @@ export default function FileUploader({ file, busy, error, data, onPick, onAnalyz
         </select>
         <small>{data.format === "maf" ? "Select a single sample before patient-level modeling." : "Record counts include all VCF rows; allele fractions use this sample only."}</small>
       </div>}
+      <div className="analysis-settings">
+        <label>Confirmed genome build
+          <select value={genomeBuild} onChange={(e)=>onSettingsChange({genomeBuild:e.target.value})} disabled={busy}>
+            <option value="">Use verified file metadata only</option><option value="GRCh37">GRCh37 / hg19</option><option value="GRCh38">GRCh38 / hg38</option>
+          </select>
+        </label>
+        <label>Sequencing territory
+          <select value={territory} onChange={(e)=>onSettingsChange({territory:e.target.value})} disabled={busy}>
+            <option value="">Not specified</option><option value="exome">Exome</option><option value="genome">Whole genome</option>
+          </select>
+        </label>
+        <label>Tumor purity (optional, 0–1)
+          <input type="number" min="0.01" max="1" step="0.01" value={purity} placeholder="e.g. 0.65" onChange={(e)=>onSettingsChange({purity:e.target.value})} disabled={busy}/>
+        </label>
+        <label>Disease context (exact CIViC label, optional)
+          <input type="text" maxLength="200" value={diseaseContext} placeholder="e.g. Breast Cancer" onChange={(e)=>onSettingsChange({diseaseContext:e.target.value})} disabled={busy}/>
+        </label>
+      </div>
+      <div className="sample-field">
+        <input ref={copyNumberInput} type="file" accept=".tsv,text/tab-separated-values" hidden disabled={busy}
+          onChange={(e)=>{onSettingsChange({copyNumberFile:e.target.files[0]||null});e.target.value="";}}/>
+        <button className="btn secondary" type="button" disabled={busy} onClick={()=>copyNumberInput.current.click()}>
+          {copyNumberFile ? "Replace variant copy-number TSV" : "Add variant copy-number TSV (optional)"}
+        </button>
+        {copyNumberFile&&<small>Selected: {copyNumberFile.name}. Requires exact sample, locus, total CN, and variant multiplicity columns; no segment guessing.</small>}
+        <small>CN TSV schema: Tumor_Sample_Barcode, Chromosome, Start_Position, Reference_Allele, Tumor_Seq_Allele2, Total_Copy_Number, Variant_Multiplicity (tab-separated).</small>
+      </div>
       <button className="btn primary full" type="button" disabled={!file || busy} onClick={onAnalyze}>
-        {busy ? "Inspecting file…" : data ? "Inspect again" : "Inspect mutation file"} <span aria-hidden="true">→</span>
+        {busy ? "Running local research analysis…" : data ? "Analyze selected sample" : "Inspect and analyze mutation file"} <span aria-hidden="true">→</span>
       </button>
-      <div className="input-privacy"><span className="status-dot"/> Local processing · genomic files are not transmitted.</div>
+      <div className="input-privacy"><span className="status-dot"/> Files are sent only to the loopback engine at 127.0.0.1; no cloud service or database is used.</div>
     </section>
   );
 }

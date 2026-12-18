@@ -1,128 +1,74 @@
-# ClonalForecaster
+# ClonalForecaster MED-03
 
-**MED-03 | Team Nexbyte | YCCE Hackkumbh**
+An offline-capable **research** application for inspecting somatic MAF/VCF files and running locally available signature, pathway, clone, scenario, and evidence modules. This is not a diagnostic tool or treatment recommender.
 
-Somatic Mutational Signatures, Clonal Evolution and Cancer Resistance Forecaster
+## What works
 
-## Project overview
+- Browser-local file inspection, explicit MAF/VCF sample selection, record preview, and original-file SHA-256 verification.
+- Loopback-only FastAPI analysis using the exact uploaded bytes. The browser checks that the response run ID, selected sample, and file fingerprint match before rendering.
+- COSMIC v3.4 GRCh37 exome SBS96 non-negative refitting and Reactome gene-pathway membership propagation when compatible local references are installed.
+- Deterministic VAF-proxy clone clustering with Wilson read-count intervals. CCF is calculated only when tumor purity and an exact variant-level total-copy-number/multiplicity sidecar are supplied.
+- A candidate tree hypothesis and normalized scenario only after the user enters clone-specific relative-selection factors.
+- Exact CIViC evidence records only for accepted, unflagged, single-variant profiles with an exact gene/protein-change and disease-label match. Missing or unmatched context remains unknown.
+- CLI and API return module-level `computed`, `partial`, or `unavailable` statuses with provenance and limitations.
 
-ClonalForecaster is a cancer genomics research platform designed to make mutation data easier to inspect, understand and prepare for further analysis.
+No PDF analysis, remote service, database, network call during analysis, static patient result, or unverified drug ranking is used. A single bulk sample cannot establish clone ancestry or resistance.
 
-The project aims to connect genomic alterations with mutational signatures, tumor evolution and potential treatment resistance. The current frontend provides a working mutation-file inspection dashboard. Downstream scientific models are planned for backend integration.
+## One startup workflow (Windows PowerShell)
 
-## Current features
+Keep all reference datasets outside the repository. Set `MED03_DATA_DIR` to the folder containing the locally acquired assets (see [DATA_MANIFEST.json](./DATA_MANIFEST.json)).
 
-- Drag-and-drop upload for uncompressed MAF and VCF files.
-- Basic file format and size validation (up to 25 MB).
-- Mutation counts, variant classes and chromosome distribution.
-- Six-class base substitution spectrum (SBS6).
-- Allele fraction distribution and sample selection, where supported by the input.
-- Searchable, sortable and filterable preview of the first 1,000 readable mutation records.
-- Data completeness checks and SHA-256 file fingerprint when supported by the browser.
-- Downloadable input inspection report.
-- Responsive clinical dashboard with dedicated research modules.
-
-All inspection results are derived from the uploaded data. No preloaded patient records or simulated clinical predictions are included.
-
-## Supported input formats
-
-| Format | Full form | Purpose |
-| --- | --- | --- |
-| `.maf` | Mutation Annotation Format | Inspect annotated mutation records and available gene or tumor-sample information. |
-| `.vcf` | Variant Call Format | Inspect variant records and available sample-specific allele fractions. |
-
-The frontend accepts mutation-call files, not raw sequencing files or PDF reports. Basic input checks do not replace comprehensive genomic validation.
-
-## Technology stack
-
-| Layer | Technology |
-| --- | --- |
-| Frontend | React.js (Create React App) |
-| Styling | Tailwind CSS and custom CSS |
-| File inspection | JavaScript and browser file APIs |
-| Backend stack | Express.js and MongoDB (integration planned) |
-
-## Project structure
-
-```text
-YCCE_HACKKUMBH_Nexbyte_Core/
-├── backend/
-└── frontend/
-    ├── public/
-    │   └── index.html
-    ├── src/
-    │   ├── components/
-    │   │   ├── AnalysisPanels.js
-    │   │   ├── FileUploader.js
-    │   │   └── MutationTable.js
-    │   ├── utils/
-    │   │   └── mutationParser.js
-    │   ├── App.js
-    │   ├── index.css
-    │   └── index.js
-    ├── package.json
-    ├── tailwind.config.js
-    └── README.md
-```
-
-## Getting started
-
-### Prerequisites
-
-- Node.js and npm
-- Git
-- A modern web browser
-
-### Run the frontend
+### One-time setup
 
 From the repository root:
 
-```bash
-cd frontend
-npm install
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r engine\requirements.txt
+Set-Location frontend
+npm ci
+```
+
+### Run the application
+
+Open two PowerShell terminals at the repository root.
+
+**Terminal 1 — local analysis API**
+
+```powershell
+$env:MED03_DATA_DIR = 'C:\path\to\med03-data'
+.\.venv\Scripts\python.exe -m engine.api
+```
+
+The API binds to `127.0.0.1:8000`.
+
+**Terminal 2 — React application**
+
+```powershell
+Set-Location frontend
 npm start
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+Open `http://localhost:3000`. If the engine is unavailable, local inspection remains usable and analysis errors are shown; no fallback or precomputed result is substituted.
 
-If the dependencies are already installed, run only `npm start` from the frontend folder.
+### CLI
 
-### Create a production build
-
-```bash
-npm run build
+```powershell
+$env:MED03_DATA_DIR = 'C:\path\to\med03-data'
+.\.venv\Scripts\python.exe -m engine.cli analyze --input C:\data\sample.maf --sample SAMPLE_ID --build GRCh37 --territory exome
 ```
 
-## User workflow
+Optional inputs:
 
-1. Upload a supported MAF or VCF file.
-2. Inspect the mutation data and select a sample when applicable.
-3. Review data readiness, mutation distributions and available gene information.
-4. Explore individual records using the variant explorer.
-5. Export the input inspection report for further research.
+- `--copy-number C:\data\variant-copy-number.tsv` accepts a tab-separated **variant-level** table with columns `Tumor_Sample_Barcode`, `Chromosome`, `Start_Position`, `Reference_Allele`, `Tumor_Seq_Allele2`, `Total_Copy_Number`, and `Variant_Multiplicity`. Segment files and inferred multiplicity are not accepted.
+- `--purity 0.65` supplies a declared purity in `(0, 1]`.
+- `--disease "Breast Cancer"` supplies the exact CIViC disease label; it does not select or rank a therapy.
+- Repeat `--selection-factor clone-2=1.5` to provide explicit hypothetical relative-selection factors. Unspecified clones use 1.0.
 
-## Development roadmap
+The browser exposes the same settings. The upload is sent only to the loopback API when the user runs analysis; no raw input is saved by the server.
 
-| Module | Status |
-| --- | --- |
-| Mutation file upload and local inspection | Implemented |
-| Variant explorer and data readiness | Implemented |
-| Mutation distribution and SBS6 visualization | Implemented |
-| Full mutational signature fitting | Planned |
-| Biological pathway and network analysis | Planned |
-| Clonal evolution inference and fishplot | Planned |
-| Treatment resistance and therapy rotation modeling | Planned |
-| Model benchmarking | Planned |
-| Evidence integration with CIViC, COSMIC and Reactome | Planned |
+## Current evaluation and limitations
 
-## Data privacy and limitations
+The pinned synthetic VCF benchmark and exact commands are recorded in [EVAL_REPORT.md](./EVAL_REPORT.md). Its held-out synthetic signature-recovery metric is not a patient/cohort result. No held-out TCGA performance claim is available. COSMIC, Reactome, NCBI, and CIViC source checksums and statuses are recorded in [DATA_MANIFEST.json](./DATA_MANIFEST.json); keep raw source files local and review their licenses before redistribution.
 
-The current frontend processes uploaded genomic files locally in the browser. It does not transmit them to a server. Do not commit private genomic data or generated patient-related reports to GitHub.
-
-VCF record counts describe file rows, and allele fractions are sample-specific. MAF records may include multiple samples. These descriptive summaries are not clinical predictions or validated tumor models.
-
-**Research use only. Not intended for diagnosis, treatment selection or clinical decision-making.**
-
-## Contributors
-
-Developed by **Team NEXTBYTE_CORE** for the MED-03 problem statement at YCCE Hackkumbh.
+**Research use only. Not intended for diagnosis, treatment selection, or clinical decision-making.**

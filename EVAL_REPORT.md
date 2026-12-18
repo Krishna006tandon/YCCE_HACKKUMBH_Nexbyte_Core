@@ -1,23 +1,42 @@
-# EVAL_REPORT.md — MED-03 | Team Nexbyte Core
-**DRAFT — not ready for submission.** Update from fresh reproducible run; no unverified performance claim.
+# MED-03 evaluation report
 
-**Repo:** https://github.com/Krishna006tandon/YCCE_HACKKUMBH_Nexbyte_Core
-**Members:** TBD · **Evaluated revision / freeze tag:** TBD · **App/CLI:** TBD (document verified command).
+**Status: research implementation; not ready to claim a patient/cohort benchmark or clinical performance.**
 
-## Dataset & split
-Reference release, build, territory, file sizes and checksums: TBD. Sample/group split IDs (local), counts, label definition, seed(s), leakage check: TBD. Judge files are excluded from all training/tuning. Private validation archive is historical evidence only.
+## Reproducible signature benchmark
 
-| Mandatory metric | Our result | Baseline/target | Delta | Gate |
-|---|---:|---:|---:|---|
-| Fresh synthetic VCF true weight cosine | Not run | >=0.90 | — | Unverified |
-| Held-out cohort AUROC/C-index | Not run | Top-10 canonical gene baseline TBD | — | Unverified |
-| Live unseen MAF and branch recovery | Not run | Fresh runtime inference | — | Unverified |
-| Exact evidence and pathway | Not run | Zero unsupported drug claims | — | Unverified |
+- **Evaluated engine revision:** `6b19efb5bec9e46ef303957f1d65bc24277cbe35`
+- **Command:** `python -m eval.recovery_signatures --data-dir <MED03_DATA_DIR> --out <private-output.json>`
+- **Reference:** COSMIC v3.4 SBS, GRCh37 exome, 96 channels × 86 signatures; SHA-256 `519ad17a2cbd7310803c7ac1f00cb36fc7ca7807aeb54dcfc288fae14dbeccca`.
+- **Evaluation scope:** 24 held-out synthetic VCFs on the non-human `SIM` contig. Contexts and spectra are generated from the pinned signature matrix. The evaluation seed is separate from the development seed; the model-selection penalty was selected on development only.
+- **Selected penalty:** 4.0; development known-weight cosine mean 0.99898.
 
-Historical audit: recomputed saved synthetic 80-sample truth/activity cosine mean 0.9315685469, median 0.9983794599, min 0.1285166002, 71/80 >=0.90. No fresh VCF run or judge benchmark pass inferred.
+| Held-out synthetic metric | Result |
+|---|---:|
+| Known-weight cosine mean | 0.99028 |
+| Known-weight cosine median | 0.99947 |
+| Known-weight cosine minimum | 0.86600 |
+| Samples ≥ 0.90 known-weight cosine | 23 / 24 (95.83%) |
+| Reconstruction cosine mean | 0.99107 |
 
-## Ablation, failure analysis
-Signature-only, network-only and combined heldout metrics TBD. Limitations: missing reference/build/context, low mutation counts, unknown copy number/purity, single bulk sample phylogeny ambiguity, unmatched clinical evidence. Record actual errors and test outcomes.
+Known-weight cosine compares fitted mixture fractions with simulation truth. Reconstruction cosine compares observed and reconstructed spectra; the metrics are not interchangeable. This synthetic run does not establish human-coordinate annotation, patient performance, clinical utility, or the organizer's acceptance threshold.
 
-## Hardware and reproducibility
-Hardware/Python/dependency versions/peak memory/cold start/per-input timing: TBD. Give exact validated install, run, eval command, model and data provenance. No code edits after freeze; record resolved freeze SHA using organiser-approved convention.
+## Application and module validation
+
+Python tests cover MAF/VCF ingestion, SBS96 refitting, Reactome propagation, clone clustering, copy-number-adjusted CCF, user-assumption scenarios, CIViC exact-match/abstention, and API composition: `python -m pytest -q` reports 31 passed, 3 skipped, and 7 passing subtests. `python -m compileall -q engine eval tests` succeeded. A clean `npm ci --no-audit --no-fund` and `npm run build` both succeeded; no frontend test files are currently present.
+
+- **Browser-to-API MAF smoke:** a local synthetic `SMOKE_1` MAF was submitted with GRCh37/exome settings to the loopback API. HTTP 200 returned; the UI accepted matching run ID, selected sample, and 64-character original-file SHA-256. Signature and Reactome modules were computed; clone output was partial and explicitly VAF-proxy; forecast remained unavailable until a user supplied a clone factor.
+- **CLI VCF smoke:** a separate synthetic `SMOKE_2` VCF was analyzed with a matching copy-number sidecar, purity 0.7, and explicit `clone-2=1.5` factor. Signatures and Reactome were computed; clone status was partial with two CCF-valued clusters; one normalized relative-selection scenario was returned. It is an isolated synthetic plumbing check, not an independent sample-performance metric.
+- **Interactive scenario:** the browser rendered the explicit scenario table and fishplot for the supplied clone factor; relative fractions summed to one at every modeled step. The selector controls the displayed arbitrary step. No clinical prediction is made.
+
+All smoke inputs and generated outputs remained in the local temporary directory, outside Git. Product smoke checks are not part of the synthetic held-out signature metric above.
+
+## Cohort and evidence scope
+
+- **Held-out TCGA BRCA AUROC/C-index and baseline lift:** not evaluated. The cohort archive was not acquired and no matching indexed GRCh37 reference is available; no patient/cohort metric is claimed.
+- **CIViC:** official nightly evidence, variant, and molecular-profile TSV summaries are installed locally and checksummed. A synthetic exact `TP53 p.R175H` + `Breast Cancer` join returned CIViC evidence IDs 319 and 389. This tests matching only; it is not patient evidence or a therapy recommendation.
+- **Clones:** VAF clusters are proxies with read-count intervals. CCF is emitted only for variants with exact supplied total copy number, multiplicity, and declared tumor purity. Candidate ancestry is not proven.
+- **Scenarios:** deterministic normalized relative fractions under explicit user-supplied factors; arbitrary steps, no treatment names or patient outcome prediction.
+
+## Remaining limitations
+
+No indexed genome is installed; MAF/VCF context-dependent fitting requires validated per-record context or a compatible local reference. COSMIC ID83 indel fitting is unavailable. No validated longitudinal cohort, clone truth, response labels, or held-out cohort split is available. Local input data and derived sample-level outputs must remain outside Git.

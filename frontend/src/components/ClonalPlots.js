@@ -1,299 +1,120 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 
-// Build smooth cubic Bezier path for a list of (x, y) points
-function smoothPath(points) {
-  if (!points.length) return "";
-  if (points.length === 1) return `M ${points[0][0]} ${points[0][1]}`;
-  let d = `M ${points[0][0].toFixed(1)} ${points[0][1].toFixed(1)}`;
-  for (let i = 0; i < points.length - 1; i++) {
-    const [x0, y0] = points[i];
-    const [x1, y1] = points[i + 1];
-    const cx = (x0 + x1) / 2;
-    d += ` C ${cx.toFixed(1)} ${y0.toFixed(1)}, ${cx.toFixed(1)} ${y1.toFixed(1)}, ${x1.toFixed(1)} ${y1.toFixed(1)}`;
-  }
-  return d;
-}
+const COLORS = ["#386dd6", "#cb872e", "#0b8c81", "#c75c6e", "#7554bb", "#6076b8"];
 
-function buildBandPath(upperPts, lowerPts) {
-  const top = smoothPath(upperPts);
-  const revLower = [...lowerPts].reverse();
-  let bottom = ` L ${revLower[0][0].toFixed(1)} ${revLower[0][1].toFixed(1)}`;
-  for (let i = 0; i < revLower.length - 1; i++) {
-    const [x0, y0] = revLower[i];
-    const [x1, y1] = revLower[i + 1];
-    const cx = (x0 + x1) / 2;
-    bottom += ` C ${cx.toFixed(1)} ${y0.toFixed(1)}, ${cx.toFixed(1)} ${y1.toFixed(1)}, ${x1.toFixed(1)} ${y1.toFixed(1)}`;
-  }
-  return `${top}${bottom} Z`;
-}
+function CandidateTree({ nodes }) {
+  const width = 640;
+  const rootY = 48;
+  const branchY = 170;
+  const rootX = width / 2;
+  const positions = useMemo(() => {
+    const root = nodes[0];
+    const branches = nodes.slice(1);
+    const result = {};
+    if (root) result[root.id] = { x: rootX, y: rootY };
+    branches.forEach((node, index) => {
+      result[node.id] = {
+        x: width * (index + 1) / (branches.length + 1),
+        y: branchY,
+      };
+    });
+    return result;
+  }, [nodes]);
+  const byId = Object.fromEntries(nodes.map((node) => [node.id, node]));
 
-const TREE_POS = {
-  normal: { x: 185, y: 24, w: 146, h: 46 },
-  clone1: { x: 185, y: 102, w: 152, h: 52 },
-  clone2: { x: 88, y: 196, w: 152, h: 54 },
-  clone4: { x: 282, y: 196, w: 162, h: 54 },
-  clone3: { x: 88, y: 286, w: 152, h: 54 },
-  clone5: { x: 282, y: 286, w: 162, h: 54 },
-};
-
-function PhylogenyTree({ nodes }) {
-  const byId = Object.fromEntries((nodes || []).map((n) => [n.id, n]));
-  const edges = (nodes || []).filter((n) => n.parent && byId[n.parent]);
-
+  if (!nodes.length) return null;
   return (
-    <div style={{ background: "#ffffff", borderRadius: "10px", padding: "12px", border: "1px solid #e2e8f0" }}>
-      <h3 style={{ textAlign: "center", color: "#0f172a", fontSize: "1rem", fontWeight: 700, margin: "0 0 8px" }}>
-        a) Tumor Clonal Evolution Tree (Phylogeny)
-      </h3>
-      <svg viewBox="0 0 380 356" style={{ width: "100%", height: "auto", display: "block" }}>
+    <div className="plot-card">
+      <h3>Candidate ancestry hypothesis</h3>
+      <svg viewBox={`0 0 ${width} 245`} role="img" aria-label="Candidate clonal cluster tree">
         <defs>
-          <marker id="clonal-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+          <marker id="candidate-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#65758a" />
           </marker>
         </defs>
-
-        {edges.map((node) => {
-          const p = TREE_POS[node.parent];
-          const c = TREE_POS[node.id];
-          if (!p || !c) return null;
-          return (
-            <line
-              key={`${node.parent}-${node.id}`}
-              x1={p.x}
-              y1={p.y + p.h}
-              x2={c.x}
-              y2={c.y - 3}
-              stroke="#475569"
-              strokeWidth="2.2"
-              markerEnd="url(#clonal-arrow)"
-            />
-          );
+        {nodes.filter((node) => node.parentId && byId[node.parentId]).map((node) => {
+          const parent = positions[node.parentId];
+          const child = positions[node.id];
+          return <line key={`${node.parentId}-${node.id}`} x1={parent.x} y1={parent.y + 24} x2={child.x} y2={child.y - 28} stroke="#65758a" strokeWidth="2" markerEnd="url(#candidate-arrow)" />;
         })}
-
-        {(nodes || []).map((node) => {
-          const pos = TREE_POS[node.id];
-          if (!pos) return null;
-          const isDark = node.id === "clone5";
-          const textColor = isDark ? "#ffffff" : "#0f172a";
-          return (
-            <g key={node.id}>
-              <rect
-                x={pos.x - pos.w / 2}
-                y={pos.y}
-                width={pos.w}
-                height={pos.h}
-                rx="9"
-                fill={node.color}
-                stroke="#1e293b"
-                strokeWidth="1.8"
-              />
-              <text
-                x={pos.x}
-                y={pos.y + (node.id === "normal" ? 27 : 21)}
-                textAnchor="middle"
-                fill={textColor}
-                fontSize="11.5"
-                fontWeight="700"
-              >
-                {node.label}
-              </text>
-              {node.id !== "normal" && (
-                <text
-                  x={pos.x}
-                  y={pos.y + 39}
-                  textAnchor="middle"
-                  fill={textColor}
-                  fontSize="10.2"
-                  fontWeight="600"
-                >
-                  {node.sublabel}
-                </text>
-              )}
-            </g>
-          );
+        {nodes.map((node, index) => {
+          const point = positions[node.id];
+          const color = COLORS[index % COLORS.length];
+          return <g key={node.id}>
+            <rect x={point.x - 76} y={point.y - 25} width="152" height="50" rx="8" fill={color} opacity="0.92"/>
+            <text x={point.x} y={point.y - 4} textAnchor="middle" fill="#fff" fontSize="12" fontWeight="700">{node.label}</text>
+            <text x={point.x} y={point.y + 13} textAnchor="middle" fill="#fff" fontSize="10">{node.variantCount} observed variants</text>
+          </g>;
         })}
       </svg>
+      <p className="fine-print">Edges are candidate parent hypotheses, not established lineage. Single-sample VAF/CCF clusters cannot resolve ancestry.</p>
     </div>
   );
 }
 
-function FishplotChart({ fishplot }) {
-  const [hovered, setHovered] = useState(null);
-  const stages = fishplot?.stages || ["Diagnosis", "Post-Chemo", "Remission", "Relapse"];
-  const rawSeries = fishplot?.series || [];
+function scenarioPath(points) {
+  if (!points.length) return "";
+  const top = points.map((point) => `${point.x},${point.top}`).join(" ");
+  const bottom = [...points].reverse().map((point) => `${point.x},${point.bottom}`).join(" ");
+  return `M ${top} L ${bottom} Z`;
+}
 
-  // Mirror inside-out around 0% just like a classic clonal fishplot:
-  // innermost: clone5 (relapse red), then clone4 (resistant pink), clone3 (yellow), clone2 (green), outermost: clone1 (founder blue)
-  const order = ["clone5", "clone4", "clone3", "clone2", "clone1"];
-  const byId = Object.fromEntries(rawSeries.map((s) => [s.id, s]));
-  const ordered = order.map((id) => byId[id]).filter(Boolean);
-
-  const width = 560;
-  const height = 285;
-  const padL = 52;
-  const padR = 24;
-  const padT = 18;
-  const padB = 34;
-  const plotW = width - padL - padR;
-  const plotH = height - padT - padB;
-  const midY = padT + plotH / 2;
-
-  const stageTotals = stages.map((_, i) =>
-    ordered.reduce((acc, s) => acc + Math.max(0, Number(s.values[i] || 0)), 0)
-  );
-  const maxHalf = Math.max(50, ...stageTotals.map((t) => t / 2 + 4));
-  const xFor = (i) => padL + (i / Math.max(1, stages.length - 1)) * plotW;
-  const yFor = (val) => midY - (val / maxHalf) * (plotH / 2);
-
-  // Build cumulative stacked bands symmetrically around 0
-  const cumulative = stages.map(() => 0);
-  const bands = ordered.map((s) => {
-    const inner = stages.map((_, i) => cumulative[i]);
-    const outer = stages.map((_, i) => {
-      const next = inner[i] + Math.max(0, Number(s.values[i] || 0)) / 2;
-      cumulative[i] = next;
-      return next;
+function Fishplot({ scenario }) {
+  const [selectedStep, setSelectedStep] = useState(0);
+  if (!scenario?.timepoints?.length || !scenario.series?.length) return null;
+  const width = 680;
+  const height = 330;
+  const left = 58;
+  const right = 18;
+  const top = 28;
+  const bottom = 52;
+  const plotWidth = width - left - right;
+  const plotHeight = height - top - bottom;
+  const x = (index) => left + index * plotWidth / Math.max(1, scenario.timepoints.length - 1);
+  const y = (fraction) => top + (1 - fraction) * plotHeight;
+  const accumulated = scenario.timepoints.map(() => 0);
+  const bands = scenario.series.map((series, seriesIndex) => {
+    const points = scenario.timepoints.map((_, index) => {
+      const lower = accumulated[index];
+      const upper = lower + series.values[index];
+      accumulated[index] = upper;
+      return { x: x(index), top: y(upper), bottom: y(lower) };
     });
-
-    const topPath = buildBandPath(
-      stages.map((_, i) => [xFor(i), yFor(outer[i])]),
-      stages.map((_, i) => [xFor(i), yFor(inner[i])])
-    );
-    const botPath = buildBandPath(
-      stages.map((_, i) => [xFor(i), yFor(-inner[i])]),
-      stages.map((_, i) => [xFor(i), yFor(-outer[i])])
-    );
-    return { ...s, topPath, botPath };
+    return { ...series, color: COLORS[seriesIndex % COLORS.length], path: scenarioPath(points) };
   });
-
-  const yTicks = [40, 20, 0, -20, -40];
+  const focusX = x(selectedStep);
 
   return (
-    <div style={{ background: "#ffffff", borderRadius: "10px", padding: "12px", border: "1px solid #e2e8f0" }}>
-      <h3 style={{ textAlign: "center", color: "#0f172a", fontSize: "1rem", fontWeight: 700, margin: "0 0 8px" }}>
-        b) Clonal Prevalence Fishplot Across Clinical Stages
-      </h3>
-
-      <svg viewBox={`0 0 ${width} ${height}`} style={{ width: "100%", height: "auto", display: "block" }}>
-        {/* Axes */}
-        <line x1={padL} y1={padT} x2={padL} y2={padT + plotH} stroke="#94a3b8" strokeWidth="1.2" />
-        <line x1={padL} y1={padT + plotH} x2={padL + plotW} y2={padT + plotH} stroke="#94a3b8" strokeWidth="1.2" />
-
-        {/* Y ticks */}
-        {yTicks.map((t) => {
-          const y = yFor(t);
-          if (y < padT - 2 || y > padT + plotH + 2) return null;
-          return (
-            <g key={t}>
-              <line x1={padL - 4} y1={y} x2={padL} y2={y} stroke="#94a3b8" strokeWidth="1" />
-              <text x={padL - 8} y={y + 4} textAnchor="end" fill="#475569" fontSize="10.5">
-                {Math.abs(t)}%
-              </text>
-            </g>
-          );
-        })}
-
-        <text
-          transform={`translate(14, ${padT + plotH / 2}) rotate(-90)`}
-          textAnchor="middle"
-          fill="#334155"
-          fontSize="11"
-          fontWeight="600"
-        >
-          Clonal Prevalence (%)
-        </text>
-
-        {/* Fishplot symmetric bands */}
-        {bands.map((b) => {
-          const active = hovered?.id === b.id;
-          return (
-            <g
-              key={b.id}
-              opacity={hovered && !active ? 0.45 : 1}
-              style={{ cursor: "pointer", transition: "opacity 120ms ease" }}
-              onMouseEnter={() => setHovered(b)}
-              onMouseLeave={() => setHovered(null)}
-            >
-              <path d={b.topPath} fill={b.color} stroke="#ffffff" strokeWidth="0.9" />
-              <path d={b.botPath} fill={b.color} stroke="#ffffff" strokeWidth="0.9" />
-            </g>
-          );
-        })}
-
-        {/* Vertical stage markers */}
-        {stages.map((label, i) => {
-          const x = xFor(i);
-          return (
-            <g key={label}>
-              <line
-                x1={x}
-                y1={padT}
-                x2={x}
-                y2={padT + plotH}
-                stroke="#475569"
-                strokeWidth="1"
-                strokeDasharray="4 4"
-                opacity="0.7"
-              />
-              <text x={x} y={padT + plotH + 20} textAnchor="middle" fill="#0f172a" fontSize="11" fontWeight="700">
-                {label}
-              </text>
-            </g>
-          );
-        })}
+    <div className="plot-card">
+      <h3>Hypothetical simulated relative fractions</h3>
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Simulated clonal relative-fraction fishplot">
+        {[0, 0.25, 0.5, 0.75, 1].map((fraction) => <g key={fraction}>
+          <line x1={left} y1={y(fraction)} x2={width - right} y2={y(fraction)} stroke="#e1e7ee" strokeWidth="1"/>
+          <text x={left - 8} y={y(fraction) + 4} textAnchor="end" fill="#596b7d" fontSize="10">{Math.round(fraction * 100)}%</text>
+        </g>)}
+        {bands.map((band) => <path key={band.cloneId} d={band.path} fill={band.color} opacity="0.82" stroke="#fff" strokeWidth="1">
+          <title>{band.cloneId} simulated relative fraction</title>
+        </path>)}
+        {scenario.timepoints.map((step, index) => <text key={step} x={x(index)} y={height - 20} textAnchor="middle" fill="#34495e" fontSize="10">Step {step}</text>)}
+        <line x1={focusX} y1={top} x2={focusX} y2={height - bottom} stroke="#172943" strokeDasharray="4 4" strokeWidth="1.5"/>
       </svg>
-
-      {hovered && (
-        <div style={{ textAlign: "center", fontSize: "0.78rem", color: "#1e293b", marginBottom: "6px" }}>
-          <strong>{hovered.name}:</strong>{" "}
-          {stages.map((st, idx) => `${st}: ${hovered.values[idx]}%`).join(" · ")}
-        </div>
-      )}
-
-      {/* Legend */}
-      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "8px 16px", marginTop: "6px" }}>
-        {rawSeries.map((s) => (
-          <div key={s.id} style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "0.78rem", color: "#334155" }}>
-            <span style={{ display: "inline-block", width: "14px", height: "8px", borderRadius: "2px", background: s.color }} />
-            <span>{s.name}</span>
-          </div>
-        ))}
-      </div>
+      <label className="plot-step">Inspect modeled step {scenario.timepoints[selectedStep]}
+        <input type="range" min="0" max={scenario.timepoints.length - 1} step="1" value={selectedStep} onChange={(event) => setSelectedStep(Number(event.target.value))}/>
+      </label>
+      <div className="plot-legend">{bands.map((band) => <span key={band.cloneId}><i style={{ background: band.color }}/>{band.cloneId}: {(100 * band.values[selectedStep]).toFixed(1)}%</span>)}</div>
+      <p className="fine-print">Modeled relative fractions only; arbitrary steps, user-defined assumptions, not observed progression or a clinical prediction.</p>
     </div>
   );
 }
 
-export default function ClonalPlots({ clonalEvolution }) {
-  if (!clonalEvolution?.nodes || !clonalEvolution?.fishplot) {
-    return (
-      <div
-        style={{
-          marginTop: "1rem",
-          padding: "1.25rem",
-          border: "1px dashed rgba(148,163,184,0.35)",
-          borderRadius: "8px",
-          fontSize: "0.9rem",
-          opacity: 0.85,
-        }}
-      >
-        Upload a <strong>.MAF</strong>, <strong>.VCF</strong>, or <strong>.PDF</strong> file to generate the live Tumor Clonal Evolution Tree &amp; Clonal Prevalence Fishplot.
-      </div>
-    );
+export default function ClonalPlots({ clones, forecast }) {
+  const scenario = forecast?.scenarios?.[0];
+  if (!clones?.nodes?.length) {
+    return <div className="empty"><strong>Clone visualization unavailable</strong><p>{(clones?.limitations || ["Run the local engine with measured VAF or read counts."]).join(" ")}</p></div>;
   }
-
-  return (
-    <div style={{ marginTop: "1.25rem" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.6rem", flexWrap: "wrap", gap: "0.5rem" }}>
-        <strong>Clonal Evolution Tree &amp; Fishplot (Live Generated)</strong>
-        <span style={{ fontSize: "0.75rem", opacity: 0.78 }}>
-          Method: {clonalEvolution.method === "vaf_clustered" ? "VAF-clustered from uploaded variants" : "Gene-inferred (no VAF column)"} · Cisplatin:{" "}
-          <strong>{clonalEvolution.cisplatin_status}</strong>
-        </span>
-      </div>
-      <div style={{ display: "grid", gap: "1rem", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))" }}>
-        <PhylogenyTree nodes={clonalEvolution.nodes} />
-        <FishplotChart fishplot={clonalEvolution.fishplot} />
-      </div>
-    </div>
-  );
+  return <div className="clonal-plots">
+    <CandidateTree nodes={clones.nodes}/>
+    {scenario ? <Fishplot key={scenario.name + scenario.timepoints.join(",")} scenario={scenario}/> :
+      <div className="empty"><strong>No scenario has been simulated</strong><p>Enter a clone-specific selection factor in the scenario panel and run it explicitly.</p></div>}
+  </div>;
 }

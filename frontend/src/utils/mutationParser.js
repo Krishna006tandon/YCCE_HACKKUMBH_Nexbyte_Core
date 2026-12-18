@@ -151,9 +151,9 @@ export function exportInspection(data, hash) {
     "", "## Scope and limitations",
     "Counts are record-level input inspection, not unique mutations, signature assignments or clinical predictions.",
     "VCF records are not filtered by genotype; allele fractions are taken from the selected sample only.",
-    "MAF may contain multiple samples. No patient-specific clone or resistance inference is performed.",
+    "MAF may contain multiple samples. This export contains input inspection only, not the separate local engine results.",
     "No sample identifiers or individual variant records are included in this report. Treat genomic summaries and fingerprints as sensitive.",
-    "SBS96/indel fitting, pathway analysis, clonal modeling, forecasting and benchmark evaluation require scientific backend integration."
+    "This file is an inspection summary only. The local research engine must be run separately for supported scientific modules."
   ];
   const url = URL.createObjectURL(new Blob([lines.join("\n") + "\n"], {type:"text/markdown"}));
   const a = document.createElement("a");

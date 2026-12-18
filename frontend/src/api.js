@@ -1,45 +1,42 @@
-import axios from "axios";
+const API_BASE = process.env.REACT_APP_API_BASE || "http://127.0.0.1:8000";
 
-const API_BASE = process.env.REACT_APP_API_BASE || "http://localhost:5001/api";
+export async function analyzeUploadedFile(file, options) {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("runId", options.runId);
+  form.append("sampleId", options.sampleId);
+  if (options.genomeBuild) form.append("genomeBuild", options.genomeBuild);
+  if (options.territory) form.append("territory", options.territory);
+  if (options.purity !== "" && options.purity != null) form.append("purity", options.purity);
+  if (options.diseaseContext) form.append("diseaseContext", options.diseaseContext);
+  form.append("selectionFactors", JSON.stringify(options.selectionFactors || {}));
+  if (options.copyNumberFile) form.append("copyNumberFile", options.copyNumberFile);
 
-// Unified upload: .pdf, .maf, or .vcf -> triggers trained ML models + saves to MongoDB
-export const analyzeUploadedFile = async (file) => {
-  const formData = new FormData();
-  formData.append("file", file);
-  const { data } = await axios.post(`${API_BASE}/analyze-file`, formData);
-  return data;
-};
+  const response = await fetch(`${API_BASE}/api/analyze`, {
+    method: "POST",
+    body: form,
+    cache: "no-store",
+    signal: options.signal,
+  });
+  let payload;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new Error(`Local analysis engine returned an invalid response (HTTP ${response.status}).`);
+  }
+  if (!response.ok) {
+    const error = new Error(payload.error || `Local analysis engine returned HTTP ${response.status}.`);
+    error.response = { status: response.status, data: payload };
+    throw error;
+  }
+  return payload;
+}
 
-// 1. PDF report upload -> Cisplatin + Multi-drug summary
-export const analyzePdfReport = async (file) => {
-  const formData = new FormData();
-  formData.append("file", file);
-  const { data } = await axios.post(`${API_BASE}/analyze-pdf`, formData);
-  return data;
-};
-
-// 2. MAF / VCF genomic upload -> Cisplatin + Multi-drug + COSMIC signatures
-export const analyzeGenomicFile = async (file) => {
-  const formData = new FormData();
-  formData.append("file", file);
-  const { data } = await axios.post(`${API_BASE}/analyze-genomic`, formData);
-  return data;
-};
-
-// 3. Manual genes + tissue -> All drugs ranking
-export const predictAllDrugs = async (genes, tissues) => {
-  const { data } = await axios.post(`${API_BASE}/predict-all-drugs`, { genes, tissues });
-  return data;
-};
-
-// 4. COSMIC v3.4 signatures by sample ID
-export const getSignatures = async (sampleId) => {
-  const { data } = await axios.get(`${API_BASE}/signatures/${encodeURIComponent(sampleId)}`);
-  return data;
-};
-
-// 5. Past analyses from MongoDB
-export const getHistory = async () => {
-  const { data } = await axios.get(`${API_BASE}/history`);
-  return data;
-};
+export async function getEngineHealth(signal) {
+  const response = await fetch(`${API_BASE}/health`, {
+    cache: "no-store",
+    signal,
+  });
+  if (!response.ok) throw new Error(`Local analysis engine returned HTTP ${response.status}.`);
+  return response.json();
+}
