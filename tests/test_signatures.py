@@ -1,0 +1,71 @@
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+from engine.signatures import REFERENCE_FILENAME, _channel_for_variant, _load_reference, analyze
+
+
+DATA_DIR = Path(r"C:\Users\ASUS\Desktop\med03-data")
+
+
+def variants_from_spectrum(channels, counts):
+    variants = []
+    for channel, count in zip(channels, counts):
+        if count <= 0:
+            continue
+        context, change, suffix = channel[0], channel[2:5], channel[6]
+        ref, alt = change.split(">")
+        trinucleotide = f"{context}{ref}{suffix}"
+        if ref in {"A", "G"}:
+            trinucleotide = trinucleotide.translate(str.maketrans("ACGT", "TGCA"))[::-1]
+        for _ in range(int(count)):
+            variants.append({"context": trinucleotide, "ref": ref, "alt": alt})
+    return variants
+
+
+class SignatureTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.channels, cls.signatures, cls.matrix = _load_reference(DATA_DIR)
+
+    def test_reference_has_validated_96_by_86_shape(self):
+        self.assertEqual(len(self.channels), 96)
+        self.assertEqual(len(self.signatures), 86)
+        self.assertEqual(self.matrix.shape, (96, 86))
+
+    def test_channel_normalization_handles_reverse_complement(self):
+        self.assertEqual(_channel_for_variant({"context": "ACA", "ref": "C", "alt": "T"}), "A[C>T]A")
+        self.assertEqual(_channel_for_variant({"context": "TGT", "ref": "G", "alt": "A"}), "A[C>T]A")
+        self.assertIsNone(_channel_for_variant({"context": "ACA", "ref": "A", "alt": "T"}))
+
+    def test_fit_uses_only_validated_context_and_separates_reconstruction_metric(self):
+        signature_index = self.signatures.index("SBS3")
+        rng = np.random.default_rng(20261219)
+        observed = rng.multinomial(12000, self.matrix[:, signature_index])
+        parsed_variants = variants_from_spectrum(self.channels, observed)
+        parsed_variants.append({"context": None, "ref": "C", "alt": "T"})
+
+        result = analyze(
+            parsed_variants,
+            {"genomeBuild": "GRCh37", "territory": "exome", "dataDir": str(DATA_DIR)},
+        )
+
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual(sum(row["count"] for row in result["sbs96"]), int(observed.sum()))
+        self.assertGreater(result["reconstructionCosine"], 0.98)
+        self.assertNotIn("trueWeightCosine", result)
+        self.assertEqual(result["indels"]["status"], "unavailable")
+
+    def test_build_and_territory_must_match_installed_reference(self):
+        result = analyze([], {"genomeBuild": "GRCh38", "territory": "exome", "dataDir": str(DATA_DIR)})
+        self.assertEqual(result["status"], "unavailable")
+        self.assertIn("GRCh37", result["limitations"][0])
+
+        result = analyze([], {"genomeBuild": "GRCh37", "territory": None, "dataDir": str(DATA_DIR)})
+        self.assertEqual(result["status"], "unavailable")
+        self.assertIn("exome-specific", result["limitations"][0])
+
+
+if __name__ == "__main__":
+    unittest.main()

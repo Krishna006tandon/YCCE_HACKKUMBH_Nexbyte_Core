@@ -505,6 +505,15 @@ def _parse_vcf(
                     continue
                 variant["context"] = sequence
                 contextualized += sequence is not None
+            if len(ref) == len(alt) == 1 and variant["context"] is None:
+                context_value = info_values.get("CTX") or info_values.get("CONTEXT")
+                if context_value:
+                    context = _context_from_sequence(context_value, ref)
+                    if context is None:
+                        _unique_warning(warnings, f"VCF context failed base/length validation at line {line_number}")
+                    else:
+                        variant["context"] = context
+                        contextualized += 1
             variants.append(variant)
         if "AF" in info_values and not ({"AD", "AF"} & sample_fields.keys()):
             _unique_warning(warnings, "INFO/AF was not treated as tumor VAF; use sample FORMAT/AD or FORMAT/AF")
@@ -526,6 +535,7 @@ def parse_input(
     sample_id: str | None,
     genome_build: str | None = None,
     optional_copy_number: bytes | None = None,
+    data_dir: str | Path | None = None,
 ) -> dict[str, Any]:
     """Parse one selected sample from an uploaded MAF or VCF byte string.
 
@@ -546,9 +556,9 @@ def parse_input(
     if suffix not in {".maf", ".vcf"}:
         raise InputValidationError("Only .maf and .vcf files are supported")
     warnings: list[str] = []
-    data_dir = Path(os.environ.get("MED03_DATA_DIR", ".")).expanduser()
+    reference_dir = Path(data_dir or os.environ.get("MED03_DATA_DIR", ".")).expanduser()
     reference_build = normalized_build or _infer_build(text, suffix)
-    reference = _reference_for_build(reference_build, data_dir)
+    reference = _reference_for_build(reference_build, reference_dir)
     if suffix == ".maf":
         selected_sample, resolved_build, variants, qc = _parse_maf(
             text, sample_id, normalized_build, reference, warnings

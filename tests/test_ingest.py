@@ -68,6 +68,21 @@ class IngestTests(unittest.TestCase):
         self.assertEqual([v["altCount"] for v in parsed["variants"]], [5, 3])
         self.assertEqual([v["vaf"] for v in parsed["variants"]], [5 / 28, 3 / 28])
 
+    def test_vcf_accepts_explicit_per_record_context_only_after_ref_validation(self):
+        vcf = (
+            "##fileformat=VCFv4.2\n"
+            "##INFO=<ID=CTX,Number=1,Type=String,Description=\"Validated local context\">\n"
+            "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+            "SIM\t1\t.\tC\tT\t.\tPASS\tCTX=ACA\n"
+            "SIM\t2\t.\tC\tA\t.\tPASS\tCTX=AAA\n"
+        ).encode()
+
+        parsed = parse_input(vcf, "annotated.vcf", "synthetic-sample")
+
+        self.assertEqual(parsed["variants"][0]["context"], "ACA")
+        self.assertIsNone(parsed["variants"][1]["context"])
+        self.assertEqual(parsed["qc"]["contextualizedSnvs"], 1)
+
     def test_maf_rejects_build_conflicts_and_invalid_context_is_not_used(self):
         maf = (
             "Hugo_Symbol\tChromosome\tStart_Position\tReference_Allele\tTumor_Seq_Allele2"
