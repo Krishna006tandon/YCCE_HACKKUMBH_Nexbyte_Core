@@ -2,6 +2,7 @@ import React, { useRef, useState } from "react";
 import { analyzeUploadedFile } from "../api";
 import ClonalPlots from "./ClonalPlots";
 import { SignatureBreakdown } from "./CosmicSimilarityPanel";
+import BodyHeatmap from "./BodyHeatmap";
 
 function formatDrugItem(item) {
   if (typeof item === "string") return item;
@@ -84,6 +85,7 @@ export default function PdfReportPanel({ externalResult = null, externalBusy = f
               setLocalResult(null);
               setError("");
               if (inputRef.current) inputRef.current.value = "";
+              window.location.reload();
             }}
           >
             Clear
@@ -153,7 +155,7 @@ export default function PdfReportPanel({ externalResult = null, externalBusy = f
             </ul>
           </div>
 
-          <div style={{ gridColumn: "1 / -1", padding: "0.95rem", border: `1px solid ${result.cosmic_signatures ? "rgba(52,211,153,0.35)" : "rgba(251,191,36,0.35)"}`, borderRadius: "8px", background: "rgba(15,23,42,0.35)" }}>
+          <div style={{ gridColumn: "1 / -1", padding: "1rem", border: `1px solid ${result.cosmic_signatures ? "#99f6e4" : "#fde68a"}`, borderRadius: "10px", background: result.cosmic_signatures ? "#f0fdfa" : "#fffbeb" }}>
             {result.cosmic_signatures ? (
               <SignatureBreakdown signatures={result.cosmic_signatures} />
             ) : (
@@ -178,7 +180,7 @@ export default function PdfReportPanel({ externalResult = null, externalBusy = f
           </div>
 
           {result.vaf_summary && (
-            <div style={{ padding: "0.85rem", border: "1px solid rgba(148,163,184,0.2)", borderRadius: "8px" }}>
+            <div style={{ gridColumn: result.note ? "span 1" : "1 / -1", padding: "0.9rem", border: "1px solid #e2e8f0", borderRadius: "10px", background: "#f8fafc" }}>
               <strong style={{ display: "block", marginBottom: "0.35rem" }}>VAF Clonal Summary</strong>
               <p style={{ margin: 0, fontSize: "0.9rem" }}>
                 Mean VAF: <strong>{result.vaf_summary.mean_vaf}</strong>
@@ -190,14 +192,21 @@ export default function PdfReportPanel({ externalResult = null, externalBusy = f
           )}
 
           {result.note && (
-            <div style={{ gridColumn: "1 / -1", padding: "0.85rem", border: "1px solid rgba(148,163,184,0.2)", borderRadius: "8px", fontSize: "0.88rem" }}>
-              <strong>Note:</strong> {result.note}
-              {result.dbSaved && <span style={{ marginLeft: "0.75rem", opacity: 0.75 }}>(Saved to MongoDB)</span>}
+            <div style={{ gridColumn: result.vaf_summary ? "span 2" : "1 / -1", padding: "0.9rem", border: "1px solid #e2e8f0", borderRadius: "10px", background: "#f8fafc", fontSize: "0.88rem", display: "flex", alignItems: "center" }}>
+              <div>
+                <strong>Note:</strong> {result.note}
+                {result.dbSaved && <span style={{ marginLeft: "0.6rem", color: "#0f766e", fontWeight: 600 }}>(Saved to MongoDB)</span>}
+              </div>
             </div>
           )}
         </div>
       )}
 
+      <BodyHeatmap
+        matchedTissues={result?.matched_tissues || []}
+        resistanceStatus={result?.cisplatin_prediction?.status || ""}
+        predictedIc50={result?.cisplatin_prediction?.predicted_ln_ic50 ?? null}
+      />
       <ClonalPlots clonalEvolution={result?.clonal_evolution} />
     </section>
   );

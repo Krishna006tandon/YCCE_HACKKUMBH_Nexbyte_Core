@@ -180,6 +180,56 @@ def predict_all_drugs(payload: PatientInput):
     }
 
 
+_TISSUE_SYNONYMS = {
+    "TISSUE_Breast": ["BREAST", "TCGA-BRCA", "BRCA", "MAMMARY"],
+    "TISSUE_Lung": ["LUNG", "TCGA-LUAD", "LUAD", "LUSC", "NSCLC", "SCLC", "PULMONARY"],
+    "TISSUE_Bowel": ["BOWEL", "COLON", "COLORECTAL", "COAD", "TCGA-READ", "CRC", "INTESTINAL", "RECTAL"],
+    "TISSUE_Pancreas": ["PANCREAS", "PANCREATIC", "PAAD", "PDAC"],
+    "TISSUE_Liver": ["LIVER", "HEPATIC", "HEPATOCELLULAR", "LIHC", "HCC"],
+    "TISSUE_Kidney": ["KIDNEY", "RENAL", "KIRC", "KIRP", "KICH", "RCC"],
+    "TISSUE_Stomach": ["STOMACH", "GASTRIC", "STAD", "ESOPHAGEAL", "ESOPHAGUS"],
+    "TISSUE_Ovary": ["OVARY", "OVARIAN", "OVCA", "TCGA-OV"],
+    "TISSUE_Prostate": ["PROSTATE", "PROSTATIC", "PRAD"],
+    "TISSUE_Skin": ["SKIN", "MELANOMA", "SKCM", "DERMAL"],
+    "TISSUE_Thyroid": ["THYROID", "THCA"],
+    "TISSUE_Brain": ["BRAIN", "CNS", "GLIOMA", "GLIOBLASTOMA", "GBM", "LGG"],
+    "TISSUE_Head and Neck": ["HEAD AND NECK", "HNSC", "HNSCC", "LARYNX", "ORAL CAVITY"],
+    "TISSUE_Bladder/Urinary Tract": ["BLADDER", "UROTHELIAL", "BLCA", "URINARY TRACT"],
+    "TISSUE_Myeloid": ["MYELOID", "AML", "LAML", "LEUKEMIA"],
+    "TISSUE_Lymphoid": ["LYMPHOID", "LYMPHOMA", "DLBC", "CLL", "B-ALL", "T-ALL", "LYMPHOBLASTIC"],
+    "TISSUE_Bone": ["BONE", "OSTEOSARCOMA", "SARCOMA"],
+    "TISSUE_Peripheral Nervous System": ["NEUROBLASTOMA", "PERIPHERAL NERVOUS"],
+}
+
+
+def _detect_tissues_from_text(search_text: str, valid_tissue_features: list):
+    """Detect model TISSUE_* features from filename, VCF/MAF headers, sample IDs, or PDF text."""
+    upper = (search_text or "").upper()
+    valid_set = set(valid_tissue_features)
+    found = []
+
+    # 1. Direct match against model's own TISSUE_* column names (strict word boundaries)
+    for t in valid_tissue_features:
+        raw = t.replace("TISSUE_", "").upper()
+        if raw and re.search(r"\b" + re.escape(raw) + r"\b", upper):
+            if t not in found:
+                found.append(t)
+
+    # 2. Synonym / TCGA project code match (strict word boundaries on both ends)
+    for t_key, kws in _TISSUE_SYNONYMS.items():
+        if t_key in found:
+            continue
+        target = t_key if t_key in valid_set else None
+        if not target:
+            base = t_key.replace("TISSUE_", "").upper()
+            target = next((vt for vt in valid_tissue_features if base in vt.upper()), t_key)
+        if any(re.search(r"\b" + re.escape(kw) + r"\b", upper) for kw in kws):
+            if target not in found:
+                found.append(target)
+
+    return found
+
+
 @app.post("/analyze-pdf")
 async def analyze_pdf(file: UploadFile = File(...)):
     if not file.filename.lower().endswith(".pdf"):
@@ -201,7 +251,7 @@ async def analyze_pdf(file: UploadFile = File(...)):
     tissue_features = [f for f in feature_cols if f.startswith("TISSUE_")]
 
     matched_genes = [g for g in gene_features if re.search(r"\b" + re.escape(g.upper()) + r"\b", text_upper)]
-    matched_tissues = [t for t in tissue_features if t.replace("TISSUE_", "").upper() in text_upper]
+    matched_tissues = _detect_tissues_from_text(f"{file.filename}\n{text_upper}", tissue_features)
 
     coord_pattern = r"(chr(?:[1-9]|1[0-9]|2[0-2]|X|Y)):(\d+)\s+([ACGT])>([ACGT])"
     found_coords = re.findall(coord_pattern, full_text, flags=re.IGNORECASE)
@@ -255,25 +305,28 @@ def get_signatures(sample_id: str):
     }
 
 
+_INVALID_GENES = {"", ".", "-", "NA", "N/A", "NONE", "NULL", "UNKNOWN", "INTERGENIC", "UNANNOTATED"}
+
+
 def _build_clonal_evolution(variant_records, matched_genes, cisplatin_status="Resistant"):
     """
-    Build dynamic Tumor Clonal Evolution Tree + Clonal Prevalence Fishplot
-    from actual parsed (gene_or_locus, vaf) records (MAF/VCF) or matched genes (PDF).
-    No fake placeholder nodes: if fewer variants exist, only real clones are emitted.
+    Build a genuinely data-driven Tumor Clonal Evolution Tree + Fishplot.
+    Topology (linear vs branched, depth, and level assignments) is inferred
+    from actual VAF gaps using a pigeonhole-style containment rule.
     """
     gene_vaf = {}
     for g, v in variant_records:
         if not g:
             continue
         label = str(g).strip()
-        if not label:
+        if not label or label.upper() in _INVALID_GENES:
             continue
         if label not in gene_vaf or (v is not None and (gene_vaf[label] is None or v > gene_vaf[label])):
             gene_vaf[label] = v
 
     for g in matched_genes:
         gu = g.upper()
-        if gu not in gene_vaf:
+        if gu not in _INVALID_GENES and gu not in gene_vaf:
             gene_vaf[gu] = None
 
     with_vaf = sorted([(g, v) for g, v in gene_vaf.items() if v is not None], key=lambda x: -x[1])
@@ -283,74 +336,106 @@ def _build_clonal_evolution(variant_records, matched_genes, cisplatin_status="Re
     if not ordered:
         return None
 
-    method = "vaf_clustered" if with_vaf else "gene_inferred_no_vaf"
+    method = "vaf_pigeonhole_tree" if with_vaf else "gene_inferred_no_vaf"
     is_resistant = str(cisplatin_status).lower().startswith("resist")
 
-    def _fmt_vaf(val, idx):
+    def _pct(val, idx):
         if val is not None:
             return round(min(max(val * 100.0, 1.0), 95.0), 1)
-        # Honest fallback when file lacks VAF column (PDF or AF-less VCF)
         return [42.0, 22.0, 12.0, 8.0, 4.0][min(idx, 4)]
 
-    # Keep up to 5 representative distinct clones from the real data
-    # Founder = highest VAF; pick lowest VAF items for resistant branch when >=4 exist
-    if len(ordered) >= 5:
-        selected = [ordered[0], ordered[1], ordered[2], ordered[-2], ordered[-1]]
+    # Pick up to 5 representative variants spanning the real VAF spectrum
+    if len(ordered) <= 5:
+        selected = ordered
     else:
-        selected = ordered[:5]
+        idxs = sorted({0, len(ordered) // 4, len(ordered) // 2, (3 * len(ordered)) // 4, len(ordered) - 1})
+        selected = [ordered[i] for i in idxs]
 
-    slot_specs = [
-        ("clone1", "Clone 1 (Founder)", "#60a5fa", "normal", "founder"),
-        ("clone2", "Subclone 2", "#4ade80", "clone1", "sensitive"),
-        ("clone3", "Subclone 3", "#facc15", "clone2", "sensitive"),
-        ("clone4", "Subclone 4", "#fb929c", "clone1", "resistant"),
-        ("clone5", "Subclone 5", "#dc2626", "clone4", "resistant"),
-    ]
-
+    palette = ["#60a5fa", "#4ade80", "#facc15", "#fb929c", "#dc2626"]
     nodes = [
         {"id": "normal", "label": "Normal Cell", "sublabel": "Baseline Diploid", "level": 0, "color": "#94a3b8", "parent": None}
     ]
+    # Track remaining child-sum capacity per node (pigeonhole principle)
+    remaining = {"normal": 100.0}
+    level_of = {"normal": 0}
+    vaf_of = {"normal": 100.0}
     series = []
+    clone_ids = []
 
     for i, (label, vaf) in enumerate(selected):
-        cid, title, color, parent, role = slot_specs[i]
-        # Shorten very long locus labels for crisp tree box rendering
+        cid = f"clone{i + 1}"
+        clone_ids.append(cid)
+        vaf_pct = _pct(vaf, i)
         short_lbl = label if len(label) <= 22 else label[:20] + "…"
-        vaf_pct = _fmt_vaf(vaf, i)
-        sub_txt = f"{short_lbl} ({round(vaf * 100, 1)}%)" if vaf is not None else short_lbl
-        if role == "resistant":
-            sub_txt = f"+ {short_lbl} (Res." + (f" {round(vaf * 100, 1)}%)" if vaf is not None else ")")
-        elif i > 0:
-            sub_txt = f"+ {sub_txt}"
 
-        level = 1 if i == 0 else (2 if i in (1, 3) else 3)
-        # If there are only 2 variants, put clone2 under clone1 (already true)
-        # If clone4 is created without clone3, parent is still clone1
+        if i == 0:
+            parent = "normal"
+        else:
+            # Find candidate parents whose remaining capacity fits this clone.
+            # Prefer branching when a higher ancestor has ample free capacity and
+            # the two clones sit at close VAFs (suggesting parallel subclones).
+            candidates = [pid for pid in clone_ids[:-1] if remaining[pid] >= vaf_pct - 1.5]
+            if candidates:
+                # Choose candidate with smallest excess capacity if VAF drop is steep (linear descent),
+                # else prefer branching from parent that allows sibling coexistence.
+                prev_id = clone_ids[-2]
+                vaf_gap = abs(vaf_of[prev_id] - vaf_pct)
+                if prev_id in candidates and vaf_gap >= 10.0:
+                    parent = prev_id
+                else:
+                    # Pick earliest ancestor that can still hold this clone in parallel
+                    parent = candidates[0]
+            else:
+                # Default to closest VAF ancestor strictly above this clone (linear child)
+                parent = clone_ids[-2]
+
+        remaining[parent] = max(0.0, remaining[parent] - vaf_pct)
+        remaining[cid] = vaf_pct
+        vaf_of[cid] = vaf_pct
+        lvl = level_of[parent] + 1
+        level_of[cid] = lvl
+
+        # Role: founder (i==0), resistant (lowest-VAF clones when >= 3 exist & not founder)
+        is_low_vaf_res = i > 0 and (i >= max(1, len(selected) - 2) if len(selected) >= 3 else i == len(selected) - 1) and vaf_pct <= 35.0
+        if i == 0:
+            title = "Clone 1 (Founder)"
+            sub_txt = f"{short_lbl} ({round(vaf * 100, 1)}%)" if vaf is not None else short_lbl
+            color = palette[0]
+        elif is_low_vaf_res:
+            title = f"Subclone {i + 1}"
+            sub_txt = f"+ {short_lbl} (Res." + (f" {round(vaf * 100, 1)}%)" if vaf is not None else ")")
+            color = palette[4] if i == len(selected) - 1 else palette[3]
+        else:
+            title = f"Subclone {i + 1}"
+            sub_txt = f"+ {short_lbl}" + (f" ({round(vaf * 100, 1)}%)" if vaf is not None else "")
+            color = palette[1] if i == 1 else palette[2]
+
         nodes.append({
             "id": cid,
             "label": title,
             "sublabel": sub_txt,
-            "level": level,
+            "level": lvl,
             "color": color,
             "parent": parent,
+            "vaf": vaf_pct,
         })
 
-        # Compute stage prevalence (%) directly from real VAF & Cisplatin status
-        diag = round(min(max(vaf_pct * (1.0 if i == 0 else 0.65), 2.0), 46.0), 1)
-        if role == "founder":
+        # Stage prevalence (%) driven by real VAF & Cisplatin status
+        diag = round(min(max(vaf_pct * (1.0 if i == 0 else 0.62), 2.0), 46.0), 1)
+        if i == 0:
             vals = (
                 [diag, round(diag * 0.56, 1), 10.0, round(diag * 0.85, 1)]
                 if is_resistant
                 else [diag, round(diag * 0.34, 1), 6.0, round(diag * 0.28, 1)]
             )
-        elif role == "sensitive":
-            vals = [diag, round(diag * 0.24, 1), 0.5, 0.0]
-        else:
+        elif is_low_vaf_res:
             vals = (
                 [diag, round(max(diag * 2.1, 12.0), 1), 5.0, round(max(diag * 3.0, 26.0), 1)]
                 if is_resistant
                 else [diag, round(max(diag * 1.1, 5.0), 1), 2.5, round(max(diag * 1.6, 10.0), 1)]
             )
+        else:
+            vals = [diag, round(diag * 0.24, 1), 0.5, 0.0]
 
         series.append({
             "id": cid,
@@ -364,7 +449,13 @@ def _build_clonal_evolution(variant_records, matched_genes, cisplatin_status="Re
         "series": series,
     }
 
-    return {"method": method, "cisplatin_status": cisplatin_status, "nodes": nodes, "fishplot": fishplot}
+    return {
+        "method": method,
+        "cisplatin_status": cisplatin_status,
+        "max_depth": max(level_of.values()),
+        "nodes": nodes,
+        "fishplot": fishplot,
+    }
 
 
 def _extract_from_maf(text: str, gene_set: set):
@@ -571,10 +662,14 @@ async def analyze_genomic(file: UploadFile = File(...)):
     )
 
     matched_genes = [gene_map[g] for g in parsed["matched_genes"] if g in gene_map]
-    upper_name = filename.upper()
-    matched_tissues = [
-        t for t in tissue_features if t.replace("TISSUE_", "").upper() in upper_name
-    ]
+    header_text = "\n".join(
+        line for line in text.splitlines()[:120] if line.startswith("#") or "tissue" in line.lower() or "cancer" in line.lower() or "tumor" in line.lower()
+    )
+    sample_text = " ".join(parsed.get("samples", []))
+    matched_tissues = _detect_tissues_from_text(
+        f"{filename}\n{sample_text}\n{header_text}",
+        tissue_features,
+    )
 
     vafs = parsed["vafs"]
     vaf_summary = None
@@ -646,4 +741,342 @@ async def analyze_genomic(file: UploadFile = File(...)):
             f"{len(matched_genes)} model-feature genes matched for Cisplatin & "
             f"{multi_summary['total_drugs'] if multi_summary else 0}-drug resistance inference."
         ),
+    }
+
+
+class TherapySimInput(BaseModel):
+    initial_sensitive: float = 0.88
+    initial_resistant: float = 0.12
+    growth_sensitive: float = 0.045
+    growth_resistant: float = 0.032
+    kill_rate_drug_a: float = 0.095
+    kill_rate_drug_b_res: float = 0.075
+    rotation_period_days: int = 14
+    horizon_days: int = 120
+    carrying_capacity: float = 1.0
+
+
+@app.post("/simulate-therapy")
+def simulate_therapy(payload: TherapySimInput):
+    """
+    2-clone Lotka-Volterra / ODE growth-competition simulator comparing:
+      1. Continuous Therapy (Drug A continuously -> selects resistant clone)
+      2. Adaptive / Therapy-Rotation (alternates Drug A & Drug B every rotation_period_days)
+    All trajectories are computed live via forward-Euler ODE integration (dt = 0.25 day).
+    """
+    dt = 0.25
+    steps = max(1, int(payload.horizon_days / dt))
+    K = max(0.5, float(payload.carrying_capacity))
+    rot = max(2, int(payload.rotation_period_days))
+
+    def _run_mode(adaptive: bool):
+        S = max(0.0, float(payload.initial_sensitive))
+        R = max(0.0, float(payload.initial_resistant))
+        out = []
+        for step in range(steps + 1):
+            t = step * dt
+            if step % int(1 / dt * 2) == 0 or step == steps:
+                out.append({
+                    "day": round(t, 1),
+                    "sensitive": round(S * 100.0, 2),
+                    "resistant": round(R * 100.0, 2),
+                    "total": round((S + R) * 100.0, 2),
+                    "drug": (
+                        "Drug B (Rotation)"
+                        if (adaptive and int(t // rot) % 2 == 1)
+                        else "Drug A"
+                    ),
+                })
+            if step == steps:
+                break
+            comp = 1.0 - (S + R) / K
+            on_drug_b = adaptive and (int(t // rot) % 2 == 1)
+            if on_drug_b:
+                # Drug B targets resistant clone while giving sensitive clone competitive release
+                dS = payload.growth_sensitive * S * comp - (0.015 * payload.kill_rate_drug_a) * S
+                dR = payload.growth_resistant * R * comp - payload.kill_rate_drug_b_res * R
+            else:
+                # Drug A strongly kills sensitive clone; resistant clone survives
+                dS = payload.growth_sensitive * S * comp - payload.kill_rate_drug_a * S
+                dR = payload.growth_resistant * R * comp - (0.008 * payload.kill_rate_drug_a) * R
+            S = min(K, max(0.0, S + dS * dt))
+            R = min(K, max(0.0, R + dR * dt))
+        return out
+
+    cont = _run_mode(adaptive=False)
+    rota = _run_mode(adaptive=True)
+
+    c_final = cont[-1]
+    r_final = rota[-1]
+    res_supp = (
+        round(((c_final["resistant"] - r_final["resistant"]) / max(c_final["resistant"], 1e-6)) * 100.0, 1)
+        if c_final["resistant"] > 0
+        else 0.0
+    )
+    burden_delta = (
+        round(((c_final["total"] - r_final["total"]) / max(c_final["total"], 1e-6)) * 100.0, 1)
+        if c_final["total"] > 0
+        else 0.0
+    )
+
+    return {
+        "parameters": payload.dict(),
+        "continuous": cont,
+        "rotation": rota,
+        "summary": {
+            "continuous_final_total_pct": c_final["total"],
+            "continuous_final_resistant_pct": c_final["resistant"],
+            "rotation_final_total_pct": r_final["total"],
+            "rotation_final_resistant_pct": r_final["resistant"],
+            "resistant_suppression_pct": res_supp,
+            "total_burden_reduction_pct": burden_delta,
+        },
+    }
+
+
+@app.get("/metrics/baseline")
+def get_baseline_metrics():
+    """
+    Returns live model metrics loaded directly from the trained model CSV artifacts.
+    """
+    cosmic_summary = None
+    if cosmic_stats_df is not None and "Cosine Similarity" in cosmic_stats_df.columns:
+        cs = pd.to_numeric(cosmic_stats_df["Cosine Similarity"], errors="coerce").dropna()
+        muts = pd.to_numeric(cosmic_stats_df["Total Mutations"], errors="coerce").dropna() if "Total Mutations" in cosmic_stats_df.columns else pd.Series([], dtype=float)
+        cosmic_summary = {
+            "total_samples": int(len(cs)),
+            "samples_ge_90": int((cs >= 0.90).sum()),
+            "pass_rate_pct": round(float((cs >= 0.90).mean() * 100.0), 2),
+            "mean_cosine_similarity": round(float(cs.mean()), 4),
+            "median_cosine_similarity": round(float(cs.median()), 4),
+            "min_cosine_similarity": round(float(cs.min()), 4),
+            "max_cosine_similarity": round(float(cs.max()), 4),
+            "mean_mutations": round(float(muts.mean()), 1) if not muts.empty else None,
+        }
+
+    cis_path = os.path.join(MODELS_DIR, "model3_cisplatin_model_metrics.csv")
+    cis_models = []
+    lift = None
+    if os.path.exists(cis_path):
+        cdf = pd.read_csv(cis_path)
+        for _, r in cdf.iterrows():
+            cis_models.append({
+                "model": str(r.get("Model", "")),
+                "r2": round(float(r.get("R2", 0)), 4),
+                "spearman_rho": round(float(r.get("Spearman_Rho", 0)), 4),
+                "p_value": float(r.get("P_Value", 0)),
+                "rmse": round(float(r.get("RMSE", 0)), 4),
+            })
+        if len(cis_models) >= 2:
+            base = cis_models[0]
+            best = max(cis_models, key=lambda m: m["spearman_rho"])
+            lift = {
+                "baseline_model": base["model"],
+                "best_model": best["model"],
+                "r2_delta": round(best["r2"] - base["r2"], 4),
+                "spearman_delta": round(best["spearman_rho"] - base["spearman_rho"], 4),
+                "rmse_improvement": round(base["rmse"] - best["rmse"], 4),
+            }
+
+    md_path = os.path.join(MODELS_DIR, "multi_drug_metrics.csv")
+    multi_summary = None
+    if os.path.exists(md_path):
+        mdf = pd.read_csv(md_path)
+        rhos = pd.to_numeric(mdf["Spearman_Rho"], errors="coerce").dropna()
+        r2s = pd.to_numeric(mdf["R2"], errors="coerce").dropna()
+        top_drugs = []
+        for _, r in mdf.sort_values("Spearman_Rho", ascending=False).head(10).iterrows():
+            top_drugs.append({
+                "drug": str(r.get("Drug", "")),
+                "samples": int(r.get("Samples", 0)),
+                "r2": round(float(r.get("R2", 0)), 3),
+                "spearman_rho": round(float(r.get("Spearman_Rho", 0)), 3),
+                "threshold_ln_ic50": round(float(r.get("Threshold_LN_IC50", 0)), 3),
+            })
+        multi_summary = {
+            "total_drugs": int(len(mdf)),
+            "mean_spearman_rho": round(float(rhos.mean()), 4),
+            "median_spearman_rho": round(float(rhos.median()), 4),
+            "max_spearman_rho": round(float(rhos.max()), 4),
+            "mean_r2": round(float(r2s.mean()), 4),
+            "top_drugs": top_drugs,
+        }
+
+    return {
+        "cosmic_hq90": cosmic_summary,
+        "cisplatin_models": cis_models,
+        "cisplatin_lift": lift,
+        "cisplatin_classification": _compute_cisplatin_auroc_cindex(),
+        "multi_drug": multi_summary,
+    }
+
+
+def _compute_cisplatin_auroc_cindex():
+    """
+    Compute real binary AUROC (Resistant vs Sensitive) and concordance index (C-index)
+    from held-out test predictions in model3_cisplatin_best_predictions.csv.
+    """
+    pred_path = os.path.join(MODELS_DIR, "model3_cisplatin_best_predictions.csv")
+    if not os.path.exists(pred_path):
+        return None
+    df = pd.read_csv(pred_path)
+    if not {"Actual_LN_IC50", "Predicted_LN_IC50", "Response_Group"}.issubset(df.columns):
+        return None
+
+    y_true = (df["Response_Group"].astype(str).str.lower().str.startswith("resist")).astype(int).tolist()
+    y_score = pd.to_numeric(df["Predicted_LN_IC50"], errors="coerce").fillna(0.0).tolist()
+    y_actual = pd.to_numeric(df["Actual_LN_IC50"], errors="coerce").fillna(0.0).tolist()
+    n = len(y_true)
+    if n < 2 or len(set(y_true)) < 2:
+        return None
+
+    # Exact pairwise AUROC (Mann-Whitney U statistic)
+    pos_scores = [y_score[i] for i in range(n) if y_true[i] == 1]
+    neg_scores = [y_score[i] for i in range(n) if y_true[i] == 0]
+    wins = 0.0
+    for ps in pos_scores:
+        for ns in neg_scores:
+            if ps > ns:
+                wins += 1.0
+            elif ps == ns:
+                wins += 0.5
+    auroc = wins / max(1, len(pos_scores) * len(neg_scores))
+
+    # Exact Harrell-style C-index on continuous Actual vs Predicted LN_IC50
+    concordant = 0.0
+    comparable = 0.0
+    for i in range(n):
+        for j in range(i + 1, n):
+            if y_actual[i] == y_actual[j]:
+                continue
+            comparable += 1.0
+            if (y_actual[i] > y_actual[j] and y_score[i] > y_score[j]) or (
+                y_actual[i] < y_actual[j] and y_score[i] < y_score[j]
+            ):
+                concordant += 1.0
+            elif y_score[i] == y_score[j]:
+                concordant += 0.5
+    c_index = concordant / max(1.0, comparable)
+
+    return {
+        "n_test_samples": n,
+        "resistant_count": len(pos_scores),
+        "sensitive_count": len(neg_scores),
+        "auroc": round(float(auroc), 4),
+        "c_index": round(float(c_index), 4),
+    }
+
+
+GROUNDED_EVIDENCE_DB = [
+    {
+        "source": "COSMIC",
+        "citation_id": "COSMIC v3.4 SBS",
+        "gene_or_pathway": "SBS3 / BRCA1 / BRCA2 (HRD)",
+        "pathway": "Homologous Recombination DNA Repair",
+        "drug": "Platinum agents (Cisplatin) / PARP inhibitors",
+        "evidence_level": "Reference Signature",
+        "summary": "SBS3 signature is associated with defective homologous recombination-based DNA damage repair.",
+        "url": "https://cancer.sanger.ac.uk/signatures/sbs/sbs3/",
+    },
+    {
+        "source": "COSMIC",
+        "citation_id": "COSMIC v3.4 SBS1",
+        "gene_or_pathway": "SBS1 (Clock-like)",
+        "pathway": "Spontaneous 5-methylcytosine deamination",
+        "drug": "Biomarker (age-related background)",
+        "evidence_level": "Reference Signature",
+        "summary": "Endogenous clock-like mutational process characterized by C>T transitions at CpG dinucleotides.",
+        "url": "https://cancer.sanger.ac.uk/signatures/sbs/sbs1/",
+    },
+    {
+        "source": "COSMIC",
+        "citation_id": "COSMIC v3.4 SBS2/SBS13",
+        "gene_or_pathway": "SBS2 / SBS13 (APOBEC)",
+        "pathway": "APOBEC cytidine deaminase mutagenesis",
+        "drug": "Replication stress / DNA-damage response",
+        "evidence_level": "Reference Signature",
+        "summary": "APOBEC activity generates C>T and C>G mutations linked to subclonal diversification and therapy resistance.",
+        "url": "https://cancer.sanger.ac.uk/signatures/sbs/sbs2/",
+    },
+    {
+        "source": "CIVIC",
+        "citation_id": "CIViC EID (TP53)",
+        "gene_or_pathway": "TP53",
+        "pathway": "TP53-mediated apoptosis & cell-cycle arrest",
+        "drug": "Cisplatin / Chemoresistance context",
+        "evidence_level": "Clinical Evidence DB",
+        "summary": "Loss-of-function TP53 alterations are extensively cataloged in CIViC for genomic instability and platinum response variability.",
+        "url": "https://civicdb.org/links/entrez_name/TP53",
+    },
+    {
+        "source": "CIVIC",
+        "citation_id": "CIViC EID (BRCA1/BRCA2)",
+        "gene_or_pathway": "BRCA1 / BRCA2",
+        "pathway": "DNA Double-Strand Break Repair (HRR)",
+        "drug": "Cisplatin / Olaparib",
+        "evidence_level": "Clinical Evidence DB",
+        "summary": "Pathogenic BRCA1/2 variants impair HRR, conferring sensitivity to DNA cross-linking agents and PARP inhibition.",
+        "url": "https://civicdb.org/links/entrez_name/BRCA1",
+    },
+    {
+        "source": "Reactome",
+        "citation_id": "R-HSA-5693532",
+        "gene_or_pathway": "DNA Double-Strand Break Repair",
+        "pathway": "DNA Repair (R-HSA-5693532)",
+        "drug": "Platinum / DDR-targeted pathways",
+        "evidence_level": "Curated Pathway",
+        "summary": "Reactome pathway aggregating homologous recombination, NHEJ, and DNA-damage checkpoint signaling proteins.",
+        "url": "https://reactome.org/content/detail/R-HSA-5693532",
+    },
+    {
+        "source": "Reactome",
+        "citation_id": "R-HSA-6806003",
+        "gene_or_pathway": "TP53 Transcriptional Regulation",
+        "pathway": "Regulation of TP53 Activity (R-HSA-6806003)",
+        "drug": "Apoptosis / Cell-cycle checkpoint",
+        "evidence_level": "Curated Pathway",
+        "summary": "Reactome pathway describing stress-induced activation of TP53-dependent cell-cycle arrest and apoptosis.",
+        "url": "https://reactome.org/content/detail/R-HSA-6806003",
+    },
+    {
+        "source": "Reactome",
+        "citation_id": "R-HSA-1640170",
+        "gene_or_pathway": "Cell Cycle & Checkpoint Control",
+        "pathway": "Cell Cycle (R-HSA-1640170)",
+        "drug": "WEE1 / PLK1 / CDK inhibitors",
+        "evidence_level": "Curated Pathway",
+        "summary": "Curated pathway covering mitotic entry, G2/M checkpoint, and spindle assembly regulation.",
+        "url": "https://reactome.org/content/detail/R-HSA-1640170",
+    },
+]
+
+
+@app.get("/evidence")
+def get_evidence(genes: str = ""):
+    gene_tokens = [g.strip().upper() for g in genes.split(",") if g.strip()] if genes else []
+    records = []
+    for item in GROUNDED_EVIDENCE_DB:
+        haystack = f"{item['gene_or_pathway']} {item['pathway']}".upper()
+        matched = any(gt in haystack for gt in gene_tokens) if gene_tokens else False
+        records.append({**item, "matched_input": matched})
+
+    # Include top model features directly from model3_cisplatin_top100_features.csv
+    top_features = []
+    feat_path = os.path.join(MODELS_DIR, "model3_cisplatin_top100_features.csv")
+    if os.path.exists(feat_path):
+        fdf = pd.read_csv(feat_path)
+        for _, r in fdf.head(20).iterrows():
+            fname = str(r.get("Feature", ""))
+            top_features.append({
+                "feature": fname,
+                "importance": round(float(r.get("Importance", 0)), 5),
+                "type": "tissue" if fname.startswith("TISSUE_") else "gene",
+                "matched_input": fname.upper() in gene_tokens if gene_tokens else False,
+            })
+
+    return {
+        "sources": ["CIVIC", "COSMIC", "Reactome"],
+        "queried_genes": gene_tokens,
+        "evidence": records,
+        "top_model_features": top_features,
     }

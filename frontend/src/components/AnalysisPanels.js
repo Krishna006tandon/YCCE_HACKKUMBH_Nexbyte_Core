@@ -155,15 +155,47 @@ export function ReadinessPanel({data,hash}) {
   </div>;
 }
 
-export function PathwayPanel({data}) {
+export function PathwayPanel({data, mlResult}) {
+  const matched = mlResult?.matched_genes || [];
   return <div className="two-columns">
     <section className="panel"><PanelTitle title="Annotated genes" sub="Most frequent gene labels in the selected input"/>{data?.topGenes.length?<div className="gene-list">{data.topGenes.map(g=><div key={g.name}><span>{g.name}</span><div className="bar-track"><div style={{width:(100*g.count/data.topGenes[0].count)+"%"}}/></div><strong>{g.count}</strong></div>)}</div>:<Empty title="No annotated genes available">A MAF with gene annotations is needed for this view.</Empty>}<p className="fine-print">Frequency is not pathogenicity, gene importance or pathway enrichment.</p></section>
-    <section className="panel"><PanelTitle title="Pathway disruption" sub="Network and enrichment results" tag="Pending"/><Empty title="Pathway results not available">Connect the pathway annotation and network analysis module to populate these results.</Empty><div className="pending-panel"><strong>Reference sources</strong><p>Reactome pathways and STRING interactions will support network analysis.</p></div></section>
+    <section className="panel"><PanelTitle title="Pathway disruption" sub="Live model-feature & Reactome mapping" tag={mlResult?"Live":"Awaiting file"}/>
+      {mlResult ? (
+        <div style={{ display: "grid", gap: "0.6rem", fontSize: "0.88rem" }}>
+          <div className="kv"><span>Matched model genes</span><strong>{matched.length}</strong></div>
+          <div className="kv"><span>Matched tissues</span><strong>{mlResult.matched_tissues?.length || 0}</strong></div>
+          <div className="kv"><span>Cisplatin status</span><strong>{mlResult.cisplatin_prediction?.status || "—"}</strong></div>
+          <div className="pending-panel"><strong>Active genes</strong><p>{matched.length ? matched.join(", ") : "No exact Cisplatin model-feature genes in this file (see Reactome map above & top RF features below)."}</p></div>
+        </div>
+      ) : (
+        <Empty title="Upload a file to analyze pathways">Pathway hits and matched model features appear live after uploading a .maf, .vcf, or .pdf file.</Empty>
+      )}
+    </section>
   </div>;
 }
 
-export function EvolutionPanel({data}) {
-  return <div className="two-columns"><section className="panel"><PanelTitle title="Clonal evolution tree" sub="Ancestry and inferred trunk / branch populations" tag="Pending"/><Empty title="Clonal reconstruction not available" symbol="Y">A clonal inference result is needed to draw the tree. Allele fractions alone cannot establish ancestry.</Empty><div className="pending-panel"><strong>Required inputs</strong><p>Coverage, tumor purity, copy number and an inference model.</p></div></section><AllelePanel data={data}/></div>;
+export function EvolutionPanel({data, clonalEvolution}) {
+  return <div className="two-columns">
+    <section className="panel">
+      <PanelTitle
+        title="Clonal evolution summary"
+        sub="Ancestry and inferred trunk / branch populations"
+        tag={clonalEvolution ? "Live" : "Awaiting file"}
+      />
+      {clonalEvolution ? (
+        <div style={{ display: "grid", gap: "0.6rem", fontSize: "0.88rem" }}>
+          <div className="kv"><span>Total nodes (incl. Normal)</span><strong>{clonalEvolution.nodes?.length || 0}</strong></div>
+          <div className="kv"><span>Tree depth</span><strong>{clonalEvolution.max_depth ?? "—"}</strong></div>
+          <div className="kv"><span>Inference method</span><strong>{clonalEvolution.method === "vaf_pigeonhole_tree" ? "VAF Pigeonhole Tree" : "Gene-inferred (no VAF column)"}</strong></div>
+          <div className="kv"><span>Cisplatin resistance</span><strong>{clonalEvolution.cisplatin_status || "—"}</strong></div>
+          <div className="pending-panel"><strong>Live diagram rendered below</strong><p>Phylogeny tree and clinical-stage fishplot are dynamically generated from your uploaded file.</p></div>
+        </div>
+      ) : (
+        <Empty title="Awaiting clonal input" symbol="Y">Upload a .maf, .vcf, or .pdf file on Overview to generate the live clonal evolution tree and fishplot.</Empty>
+      )}
+    </section>
+    <AllelePanel data={data}/>
+  </div>;
 }
 export function SimulatorPanel() {
   return <section className="panel"><PanelTitle title="Treatment resistance forecast" sub="Compare modeled clonal populations over treatment scenarios" tag="Pending"/><Empty title="No forecast results available" symbol="↑">The resistance forecasting model must return a validated scenario before a trajectory is displayed.</Empty><div className="metric-grid">{["Initial resistant fraction","Forecast fraction","Relative cell population","Scenario"].map(x=><Stat key={x} label={x} value="—" description="Not calculated"/>)}</div><p className="fine-print">No therapy recommendations or patient-specific forecasts are produced by local inspection.</p></section>;

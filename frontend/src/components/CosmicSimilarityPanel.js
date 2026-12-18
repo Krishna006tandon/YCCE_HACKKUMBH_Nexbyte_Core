@@ -27,7 +27,7 @@ export function SignatureBreakdown({ signatures }) {
         <div style={{ textAlign: "right" }}>
           <span style={{ fontSize: "0.82rem", opacity: 0.78 }}>COSMIC v3.4 Cosine Similarity</span>
           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", justifyContent: "flex-end" }}>
-            <strong style={{ fontSize: "1.35rem", color: meetsTarget ? "#34d399" : "#fbbf24" }}>
+            <strong style={{ fontSize: "1.35rem", color: meetsTarget ? "#0b8c81" : "#b45309" }}>
               {cosine !== null && cosine !== undefined ? Number(cosine).toFixed(4) : "N/A"}
             </strong>
             {cosine !== null && cosine !== undefined && (
@@ -35,11 +35,11 @@ export function SignatureBreakdown({ signatures }) {
                 style={{
                   fontSize: "0.72rem",
                   fontWeight: 700,
-                  padding: "2px 8px",
+                  padding: "2px 9px",
                   borderRadius: "999px",
-                  background: meetsTarget ? "rgba(52,211,153,0.16)" : "rgba(251,191,36,0.16)",
-                  color: meetsTarget ? "#34d399" : "#fbbf24",
-                  border: `1px solid ${meetsTarget ? "rgba(52,211,153,0.4)" : "rgba(251,191,36,0.4)"}`,
+                  background: meetsTarget ? "rgba(11,140,129,0.12)" : "rgba(217,119,6,0.12)",
+                  color: meetsTarget ? "#0f766e" : "#b45309",
+                  border: `1px solid ${meetsTarget ? "rgba(11,140,129,0.35)" : "rgba(217,119,6,0.35)"}`,
                 }}
               >
                 {meetsTarget ? "≥ 0.90 Target Met" : "Below 0.90"}
@@ -55,12 +55,12 @@ export function SignatureBreakdown({ signatures }) {
           {entries.map(([sig, val]) => (
             <div key={sig} style={{ display: "grid", gridTemplateColumns: "72px 1fr 56px", gap: "0.5rem", alignItems: "center", fontSize: "0.82rem" }}>
               <span style={{ fontWeight: 600 }}>{sig}</span>
-              <div style={{ background: "rgba(148,163,184,0.18)", borderRadius: "999px", height: "8px", overflow: "hidden" }}>
+              <div style={{ background: "#e2e8f0", borderRadius: "999px", height: "8px", overflow: "hidden" }}>
                 <div
                   style={{
                     width: `${Math.max(4, (Number(val) / maxVal) * 100)}%`,
                     height: "100%",
-                    background: "linear-gradient(90deg, #38bdf8, #818cf8)",
+                    background: "linear-gradient(90deg, #0b8c81, #386dd6)",
                     borderRadius: "999px",
                   }}
                 />
@@ -124,9 +124,9 @@ export default function CosmicSimilarityPanel({ initialSignatures = null }) {
             flex: "1 1 220px",
             padding: "0.5rem 0.75rem",
             borderRadius: "6px",
-            border: "1px solid rgba(148,163,184,0.3)",
-            background: "rgba(15,23,42,0.5)",
-            color: "inherit",
+            border: "1px solid #cbd5e1",
+            background: "#ffffff",
+            color: "#0f172a",
           }}
         />
         <button className="btn primary" type="submit" disabled={loading || !sampleId.trim()}>

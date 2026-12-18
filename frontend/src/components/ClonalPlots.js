@@ -27,25 +27,52 @@ function buildBandPath(upperPts, lowerPts) {
   return `${top}${bottom} Z`;
 }
 
-const TREE_POS = {
-  normal: { x: 185, y: 24, w: 146, h: 46 },
-  clone1: { x: 185, y: 102, w: 152, h: 52 },
-  clone2: { x: 88, y: 196, w: 152, h: 54 },
-  clone4: { x: 282, y: 196, w: 162, h: 54 },
-  clone3: { x: 88, y: 286, w: 152, h: 54 },
-  clone5: { x: 282, y: 286, w: 162, h: 54 },
-};
+function computeTreeLayout(nodes) {
+  const byLevel = {};
+  let maxLevel = 0;
+  for (const n of nodes || []) {
+    const lvl = Number.isFinite(n.level) ? n.level : 0;
+    if (lvl > maxLevel) maxLevel = lvl;
+    if (!byLevel[lvl]) byLevel[lvl] = [];
+    byLevel[lvl].push(n);
+  }
+
+  const maxCols = Math.max(1, ...Object.values(byLevel).map((arr) => arr.length));
+  const boxW = 158;
+  const boxH = 52;
+  const gapX = 28;
+  const gapY = 40;
+  const padX = 24;
+  const padY = 20;
+
+  const width = Math.max(380, maxCols * boxW + (maxCols - 1) * gapX + padX * 2);
+  const height = (maxLevel + 1) * boxH + maxLevel * gapY + padY * 2;
+
+  const positions = {};
+  for (let lvl = 0; lvl <= maxLevel; lvl++) {
+    const row = byLevel[lvl] || [];
+    const totalRowW = row.length * boxW + Math.max(0, row.length - 1) * gapX;
+    const startX = (width - totalRowW) / 2 + boxW / 2;
+    const y = padY + lvl * (boxH + gapY);
+    row.forEach((node, idx) => {
+      positions[node.id] = { x: startX + idx * (boxW + gapX), y, w: boxW, h: node.id === "normal" ? 44 : boxH };
+    });
+  }
+
+  return { positions, width, height };
+}
 
 function PhylogenyTree({ nodes }) {
   const byId = Object.fromEntries((nodes || []).map((n) => [n.id, n]));
   const edges = (nodes || []).filter((n) => n.parent && byId[n.parent]);
+  const { positions, width, height } = computeTreeLayout(nodes);
 
   return (
     <div style={{ background: "#ffffff", borderRadius: "10px", padding: "12px", border: "1px solid #e2e8f0" }}>
       <h3 style={{ textAlign: "center", color: "#0f172a", fontSize: "1rem", fontWeight: 700, margin: "0 0 8px" }}>
         a) Tumor Clonal Evolution Tree (Phylogeny)
       </h3>
-      <svg viewBox="0 0 380 356" style={{ width: "100%", height: "auto", display: "block" }}>
+      <svg viewBox={`0 0 ${width} ${height}`} style={{ width: "100%", height: "auto", display: "block" }}>
         <defs>
           <marker id="clonal-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
             <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
@@ -53,8 +80,8 @@ function PhylogenyTree({ nodes }) {
         </defs>
 
         {edges.map((node) => {
-          const p = TREE_POS[node.parent];
-          const c = TREE_POS[node.id];
+          const p = positions[node.parent];
+          const c = positions[node.id];
           if (!p || !c) return null;
           return (
             <line
@@ -71,9 +98,9 @@ function PhylogenyTree({ nodes }) {
         })}
 
         {(nodes || []).map((node) => {
-          const pos = TREE_POS[node.id];
+          const pos = positions[node.id];
           if (!pos) return null;
-          const isDark = node.id === "clone5";
+          const isDark = node.color === "#dc2626";
           const textColor = isDark ? "#ffffff" : "#0f172a";
           return (
             <g key={node.id}>
@@ -89,7 +116,7 @@ function PhylogenyTree({ nodes }) {
               />
               <text
                 x={pos.x}
-                y={pos.y + (node.id === "normal" ? 27 : 21)}
+                y={pos.y + (node.id === "normal" ? 26 : 21)}
                 textAnchor="middle"
                 fill={textColor}
                 fontSize="11.5"
@@ -103,7 +130,7 @@ function PhylogenyTree({ nodes }) {
                   y={pos.y + 39}
                   textAnchor="middle"
                   fill={textColor}
-                  fontSize="10.2"
+                  fontSize="10"
                   fontWeight="600"
                 >
                   {node.sublabel}
