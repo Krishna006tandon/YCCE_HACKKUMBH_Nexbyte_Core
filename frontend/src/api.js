@@ -1,6 +1,14 @@
 import axios from "axios";
 
-const API_BASE = "http://localhost:5000/api";
+const API_BASE = process.env.REACT_APP_API_BASE || "http://localhost:5001/api";
+
+// Unified upload: .pdf, .maf, or .vcf -> triggers trained ML models + saves to MongoDB
+export const analyzeUploadedFile = async (file) => {
+  const formData = new FormData();
+  formData.append("file", file);
+  const { data } = await axios.post(`${API_BASE}/analyze-file`, formData);
+  return data;
+};
 
 // 1. PDF report upload -> Cisplatin + Multi-drug summary
 export const analyzePdfReport = async (file) => {
@@ -10,19 +18,27 @@ export const analyzePdfReport = async (file) => {
   return data;
 };
 
-// 2. Manual genes + tissue -> All 286 drugs ranking
+// 2. MAF / VCF genomic upload -> Cisplatin + Multi-drug + COSMIC signatures
+export const analyzeGenomicFile = async (file) => {
+  const formData = new FormData();
+  formData.append("file", file);
+  const { data } = await axios.post(`${API_BASE}/analyze-genomic`, formData);
+  return data;
+};
+
+// 3. Manual genes + tissue -> All drugs ranking
 export const predictAllDrugs = async (genes, tissues) => {
   const { data } = await axios.post(`${API_BASE}/predict-all-drugs`, { genes, tissues });
   return data;
 };
 
-// 3. COSMIC v3.4 signatures by sample ID
+// 4. COSMIC v3.4 signatures by sample ID
 export const getSignatures = async (sampleId) => {
-  const { data } = await axios.get(`${API_BASE}/signatures/${sampleId}`);
+  const { data } = await axios.get(`${API_BASE}/signatures/${encodeURIComponent(sampleId)}`);
   return data;
 };
 
-// 4. Past analyses from MongoDB
+// 5. Past analyses from MongoDB
 export const getHistory = async () => {
   const { data } = await axios.get(`${API_BASE}/history`);
   return data;
