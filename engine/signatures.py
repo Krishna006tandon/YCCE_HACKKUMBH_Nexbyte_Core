@@ -149,6 +149,99 @@ def _unavailable(limitations: list[str]) -> dict[str, Any]:
     }
 
 
+def fit_counts(
+    channel_counts: dict[str, int | float],
+    config: dict[str, Any],
+) -> dict[str, Any]:
+    """Refit a labeled SBS96 count vector against the pinned local reference."""
+    if config.get("genomeBuild") != "GRCh37":
+        return _unavailable(["COSMIC reference is GRCh37; an explicit matching genome build is required"])
+    if config.get("territory") != "exome":
+        return _unavailable(["COSMIC reference is exome-specific; explicitly select territory='exome'"])
+
+    data_dir = Path(config.get("dataDir") or os.environ.get("MED03_DATA_DIR", ".")).expanduser()
+    try:
+        channels, signatures, reference = _load_reference(data_dir)
+    except SignatureReferenceError as error:
+        return _unavailable([str(error)])
+
+    channel_index = {channel: index for index, channel in enumerate(channels)}
+    counts = np.zeros(96, dtype=float)
+    limitations: list[str] = []
+    unknown_channels = 0
+    for channel, raw_value in channel_counts.items():
+        try:
+            value = float(raw_value)
+        except (TypeError, ValueError):
+            return _unavailable(["SBS96 input counts must be finite and non-negative"])
+        if not np.isfinite(value) or value < 0:
+            return _unavailable(["SBS96 input counts must be finite and non-negative"])
+        if channel not in channel_index:
+            unknown_channels += 1
+            continue
+        counts[channel_index[channel]] += value
+    if unknown_channels:
+        limitations.append(f"{unknown_channels} input channel labels did not match the pinned SBS96 reference")
+    if not counts.any():
+        return _unavailable(["No validated SBS96 counts were available for refitting"])
+
+    try:
+        penalty = float(config.get("modelSelectionPenalty", 1.0))
+        max_signatures = int(config.get("maxSignatures", 10))
+    except (TypeError, ValueError):
+        return _unavailable(["Model selection configuration is invalid"])
+    if not np.isfinite(penalty) or penalty < 0 or max_signatures < 1:
+        return _unavailable(["Model selection configuration is invalid"])
+
+    selected, activities, reconstructed = _select_and_fit(reference, counts, penalty, max_signatures)
+    activity_total = float(activities.sum())
+    if activity_total <= 0 or not np.isfinite(activity_total):
+        return _unavailable(["Signature refitting returned no finite non-negative activities"])
+    observed_norm = float(np.linalg.norm(counts))
+    reconstructed_norm = float(np.linalg.norm(reconstructed))
+    cosine = (
+        float(np.dot(counts, reconstructed) / (observed_norm * reconstructed_norm))
+        if observed_norm > 0 and reconstructed_norm > 0
+        else None
+    )
+    weights = [
+        {
+            "signature": signatures[index],
+            "fraction": float(activity / activity_total),
+            "estimatedCount": float(activity),
+        }
+        for index, activity in zip(selected, activities)
+        if activity > 0
+    ]
+    status = "partial" if limitations else "computed"
+    if len(selected) == max_signatures and max_signatures < len(signatures):
+        status = "partial"
+        limitations.append(
+            f"Forward selection reached the configured {max_signatures}-signature cap; additional signatures may be underfit"
+        )
+    return {
+        "status": status,
+        "method": "non-negative least squares with forward BIC model selection",
+        "sourceVersion": SOURCE_VERSION,
+        "limitations": limitations,
+        "sbs96": [
+            {
+                "channel": channel,
+                "count": int(counts[index]) if counts[index].is_integer() else float(counts[index]),
+            }
+            for index, channel in enumerate(channels)
+        ],
+        "weights": weights,
+        "reconstructionCosine": cosine,
+        "indels": {
+            "status": "unavailable",
+            "counts": [],
+            "weights": [],
+            "limitations": ["No compatible COSMIC ID83 reference and classifier are installed"],
+        },
+    }
+
+
 def analyze(variants: list[dict[str, Any]], config: dict[str, Any]) -> dict[str, Any]:
     """Fit COSMIC v3.4 GRCh37 exome SBS96 signatures to parsed variants."""
     build = config.get("genomeBuild")
