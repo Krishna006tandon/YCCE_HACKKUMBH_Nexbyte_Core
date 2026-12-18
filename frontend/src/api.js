@@ -43,3 +43,22 @@ export const getHistory = async () => {
   const { data } = await axios.get(`${API_BASE}/history`);
   return data;
 };
+
+// 6. Live model benchmark & baseline lift metrics
+export const getBaselineMetrics = async () => {
+  const { data } = await axios.get(`${API_BASE}/metrics/baseline`);
+  return data;
+};
+
+// 7. Live 2-clone Lotka-Volterra / ODE therapy-rotation simulator
+export const simulateTherapy = async (params) => {
+  const { data } = await axios.post(`${API_BASE}/simulate-therapy`, params);
+  return data;
+};
+
+// 8. Grounded CIVIC / COSMIC / Reactome evidence + top model features
+export const getGroundedEvidence = async (genes = []) => {
+  const qs = genes.length ? `?genes=${encodeURIComponent(genes.join(","))}` : "";
+  const { data } = await axios.get(`${API_BASE}/evidence${qs}`);
+  return data;
+};
