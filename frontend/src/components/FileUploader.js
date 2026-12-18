@@ -1,45 +1,43 @@
 import React, { useRef, useState } from "react";
 import { formatBytes } from "../utils/mutationParser";
 
-export default function FileUploader({ file, busy, error, data, onPick, onAnalyze, onClear }) {
+export default function FileUploader({ file, busy, error, data, onPick, onAnalyze, onClear, onSample }) {
   const input = useRef(null);
   const [dragging, setDragging] = useState(false);
-  function handleDrop(event) {
-    event.preventDefault();
-    setDragging(false);
-    if (!busy) onPick(event.dataTransfer.files[0]);
-  }
   return (
-    <section className="panel upload-panel" aria-labelledby="upload-title">
+    <section className="panel upload-panel">
       <div className="panel-heading">
-        <div>
-          <h2 id="upload-title">Upload mutation data</h2>
-          <p>Select one cancer mutation file to start exploring.</p>
-        </div>
-        <span className="tag">MAF / VCF</span>
+        <div><h2>Genomic input</h2><p>Upload a mutation call file to begin.</p></div>
+        <span className="format-tag">MAF / VCF</span>
       </div>
       <div className={"drop-zone " + (dragging ? "is-dragging" : "")}
-        onDragOver={(event) => { event.preventDefault(); if (!busy) setDragging(true); }}
-        onDragLeave={() => setDragging(false)} onDrop={handleDrop}>
-        <div className="upload-symbol" aria-hidden="true">↑</div>
-        <h3>Drag and drop genomic data</h3>
-        <p>Supported: .maf and .vcf · up to 25 MB</p>
+        onDragOver={(e) => {e.preventDefault(); if(!busy) setDragging(true);}}
+        onDragLeave={(e) => {if(!e.currentTarget.contains(e.relatedTarget)) setDragging(false);}}
+        onDrop={(e) => {e.preventDefault();setDragging(false);if(!busy) onPick(e.dataTransfer.files[0]);}}>
+        <div className="upload-symbol" aria-hidden="true"><span>↑</span></div>
+        <div><h3>Drop your genomic file here</h3><p>Uncompressed .maf or .vcf · maximum 25 MB</p></div>
         <input ref={input} type="file" accept=".maf,.vcf" hidden disabled={busy}
-          onChange={(event) => { onPick(event.target.files[0]); event.target.value = ""; }} />
-        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => input.current.click()}>
-          Browse files
-        </button>
+          onChange={(e) => {onPick(e.target.files[0]); e.target.value="";}} />
+        <button className="btn secondary" type="button" onClick={() => input.current.click()} disabled={busy}>Browse files</button>
       </div>
       {file && <div className="file-row">
         <span className="file-badge">{file.name.split(".").pop().toUpperCase()}</span>
-        <div className="min-w-0 flex-1"><strong>{file.name}</strong><p>{formatBytes(file.size)} {data ? "· Input checked" : "· Ready to check"}</p></div>
-        <button className="text-button" type="button" onClick={onClear} disabled={busy}>Remove</button>
+        <div className="file-detail"><strong>{file.name}</strong><small>{formatBytes(file.size)} · {data ? "Inspected" : "Ready for inspection"}</small></div>
+        <button type="button" className="text-button" disabled={busy} onClick={onClear}>Remove</button>
       </div>}
-      {error && <div className="error-message" role="alert">{error}</div>}
-      <div className="upload-actions">
-        <button type="button" className="btn btn-primary" disabled={!file || busy} onClick={onAnalyze}>{busy ? "Checking file..." : "Validate & inspect file →"}</button>
-      </div>
-      <p className="help-line">Files stay in this browser. Nothing is sent to a server in this version.</p>
+      {error && <div role="alert" className="error-message">{error}</div>}
+      {data?.samples.length > 0 && <div className="sample-field">
+        <label htmlFor="scope-select">{data.format === "maf" ? "Tumor sample scope" : "Allele fraction sample"}</label>
+        <select id="scope-select" value={data.sample} onChange={(e) => onSample(e.target.value)} disabled={busy}>
+          {data.format === "maf" && <option value="">All samples (combined)</option>}
+          {data.samples.map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
+        <small>{data.format === "maf" ? "Select a single sample before patient-level modeling." : "Record counts include all VCF rows; allele fractions use this sample only."}</small>
+      </div>}
+      <button className="btn primary full" type="button" disabled={!file || busy} onClick={onAnalyze}>
+        {busy ? "Inspecting file…" : data ? "Inspect again" : "Inspect mutation file"} <span aria-hidden="true">→</span>
+      </button>
+      <div className="input-privacy"><span className="status-dot"/> Local processing · genomic files are not transmitted.</div>
     </section>
   );
 }
