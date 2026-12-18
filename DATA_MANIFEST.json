@@ -75,14 +75,42 @@
       "license": "TCGA data are subject to the Broad Institute GDAC TCGA Analysis Pipeline License; verify terms before redistribution."
     },
     {
-      "name": "CIViC accepted evidence items",
-      "sourceUrl": "https://civicdb.org/releases",
+      "name": "CIViC official nightly summaries",
+      "sourceUrl": "https://civicdb.org/downloads/nightly/",
       "apiDocsUrl": "https://docs.civicdb.org/en/latest/api.html",
       "releaseDocsUrl": "https://docs.civicdb.org/en/latest/using/data_releases.html",
-      "expectedFile": "EvidenceItems.tsv",
-      "status": "not_acquired",
-      "blocker": "The release path returned a 1745-byte HTML application shell instead of a TSV. A minimal documented GraphQL POST returned HTTP 400. No data file was accepted or validated.",
-      "license": "CIViC released data are CC0 1.0 per official release licensing."
+      "release": "Official CIViC nightly TSV summaries, downloaded 2026-12-19",
+      "acquiredAt": "2026-12-19T03:08:31+05:30",
+      "status": "verified_local",
+      "validation": "All three files are tab-delimited UTF-8 TSVs with verified headers and non-HTML content. Evidence records are filtered to accepted, unflagged, exact single-variant profile and exact disease matches.",
+      "files": [
+        {
+          "file": "nightly-ClinicalEvidenceSummaries.tsv",
+          "sourceUrl": "https://civicdb.org/downloads/nightly/nightly-ClinicalEvidenceSummaries.tsv",
+          "bytes": 4282808,
+          "rows": 5053,
+          "sha256": "e416eb9d27d94ef940ad01ae5648143a58e140adcce0a170b1315950d5f146e4",
+          "requiredColumns": "molecular_profile_id, disease, evidence_status, evidence_id"
+        },
+        {
+          "file": "nightly-VariantSummaries.tsv",
+          "sourceUrl": "https://civicdb.org/downloads/nightly/nightly-VariantSummaries.tsv",
+          "bytes": 604772,
+          "rows": 2053,
+          "sha256": "853dd477d6e73ee310019dac574ab5d2ff1f50e24421090fc9f3917311dab989",
+          "requiredColumns": "variant_id, gene, variant, single_variant_molecular_profile_id"
+        },
+        {
+          "file": "nightly-MolecularProfileSummaries.tsv",
+          "sourceUrl": "https://civicdb.org/downloads/nightly/nightly-MolecularProfileSummaries.tsv",
+          "bytes": 708688,
+          "rows": 2037,
+          "sha256": "88b4d8a3ac5734c1dc2b527d46ba0fac84a18510570e065a9a020f0bd56a5776",
+          "requiredColumns": "molecular_profile_id, variant_ids"
+        }
+      ],
+      "matchingPolicy": "Requires exact gene and protein-change alias, a single-variant molecular profile, accepted unflagged evidence, and exact case-insensitive disease-label equality. Missing disease or any mismatch abstains.",
+      "license": "CIViC released data are CC0 1.0 per official release licensing. Keep raw source files local and review attribution terms."
     },
     {
       "name": "UCSC hg19 / GRCh37 indexed reference",

@@ -1,3 +1,4 @@
+import os
 import unittest
 from pathlib import Path
 
@@ -6,7 +7,7 @@ import numpy as np
 from engine.signatures import REFERENCE_FILENAME, _channel_for_variant, _load_reference, analyze
 
 
-DATA_DIR = Path(r"C:\Users\ASUS\Desktop\med03-data")
+DATA_DIR = Path(os.environ.get("MED03_DATA_DIR", "."))
 
 
 def variants_from_spectrum(channels, counts):
@@ -27,9 +28,17 @@ def variants_from_spectrum(channels, counts):
 class SignatureTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.channels, cls.signatures, cls.matrix = _load_reference(DATA_DIR)
+        if (DATA_DIR / REFERENCE_FILENAME).is_file():
+            cls.channels, cls.signatures, cls.matrix = _load_reference(DATA_DIR)
+        else:
+            cls.channels, cls.signatures, cls.matrix = [], [], np.empty((0, 0))
+
+    def require_reference(self):
+        if not (DATA_DIR / REFERENCE_FILENAME).is_file():
+            self.skipTest("Set MED03_DATA_DIR to the local COSMIC reference directory")
 
     def test_reference_has_validated_96_by_86_shape(self):
+        self.require_reference()
         self.assertEqual(len(self.channels), 96)
         self.assertEqual(len(self.signatures), 86)
         self.assertEqual(self.matrix.shape, (96, 86))
@@ -40,6 +49,7 @@ class SignatureTests(unittest.TestCase):
         self.assertIsNone(_channel_for_variant({"context": "ACA", "ref": "A", "alt": "T"}))
 
     def test_fit_uses_only_validated_context_and_separates_reconstruction_metric(self):
+        self.require_reference()
         signature_index = self.signatures.index("SBS3")
         rng = np.random.default_rng(20261219)
         observed = rng.multinomial(12000, self.matrix[:, signature_index])
@@ -58,6 +68,7 @@ class SignatureTests(unittest.TestCase):
         self.assertEqual(result["indels"]["status"], "unavailable")
 
     def test_signature_cap_is_reported_as_partial(self):
+        self.require_reference()
         signature_index = self.signatures.index("SBS3")
         observed = np.rint(self.matrix[:, signature_index] * 1200).astype(int)
         result = analyze(

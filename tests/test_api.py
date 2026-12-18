@@ -52,6 +52,35 @@ class AnalysisServiceTests(unittest.TestCase):
         with self.assertRaisesRegex(InputValidationError, "sampleId must be non-empty"):
             analyze_bytes(self.maf, "sample.maf", " ", data_dir=self.data_dir)
 
+    def test_api_composes_real_clone_and_user_assumption_modules(self):
+        maf = (
+            "Hugo_Symbol\tChromosome\tStart_Position\tReference_Allele\tTumor_Seq_Allele2"
+            "\tTumor_Sample_Barcode\tCONTEXT\tNCBI_Build\tt_ref_count\tt_alt_count\tt_depth\n"
+            "TP53\t17\t10\tC\tT\tS1\tACA\tGRCh37\t50\t50\t100\n"
+            "PIK3CA\t3\t20\tC\tT\tS1\tACA\tGRCh37\t95\t5\t100\n"
+        ).encode()
+
+        result = analyze_bytes(
+            maf,
+            "sample.maf",
+            "S1",
+            "GRCh37",
+            territory="exome",
+            data_dir=self.data_dir,
+            selection_factors={"clone-2": 1.5},
+        )
+
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual(result["result"]["clones"]["status"], "partial")
+        self.assertEqual(len(result["result"]["clones"]["nodes"]), 2)
+        self.assertEqual(result["result"]["forecast"]["status"], "partial")
+        scenario = result["result"]["forecast"]["scenarios"][0]
+        for index in range(len(scenario["timepoints"])):
+            self.assertAlmostEqual(
+                sum(row["values"][index] for row in scenario["series"]), 1.0
+            )
+        self.assertEqual(result["result"]["evidence"]["status"], "unavailable")
+
 
 if __name__ == "__main__":
     unittest.main()
