@@ -21,11 +21,80 @@ export function SummaryCards({data}) {
   </div>;
 }
 
-export function Pipeline({data,busy}) {
-  const stages = [["Input inspection",busy?"Checking":data?"Complete":"Awaiting file"],["Signature fitting","Pending"],["Pathway mapping","Pending"],["Clonal reconstruction","Pending"],["Resistance forecasting","Pending"],["Evidence verification","Pending"]];
-  return <section className="panel pipeline"><PanelTitle title="Analysis workflow" sub="From genomic input to research findings."/>
-    <div className="workflow-list">{stages.map(([name,status],i)=><div className={"workflow-row "+(i===0?"first":"")} key={name}><span className={"workflow-node "+(status==="Complete"?"done":"")}>{status==="Complete"?"✓":String(i+1).padStart(2,"0")}</span><strong>{name}</strong><span className={"stage-status "+(status==="Complete"?"good":i===0?"attention":"")}>{status}</span></div>)}</div>
-    <div className="workflow-note"><span className="status-dot"/> {data?"Input inspection complete":"Start with a mutation file"}. Downstream models require integration.</div>
+export function Pipeline({data,busy,mlResult,mlBusy,mlError}) {
+  const inputStatus = busy ? "Checking" : data ? "Complete" : "Awaiting file";
+  const sigStatus = mlBusy
+    ? "Running"
+    : mlResult
+    ? mlResult.cosmic_signatures
+      ? "Complete"
+      : "No match"
+    : mlError
+    ? "Failed"
+    : "Pending";
+  const pathwayStatus = mlBusy
+    ? "Running"
+    : mlResult
+    ? mlResult.matched_genes?.length > 0
+      ? "Complete"
+      : "0 matched"
+    : mlError
+    ? "Failed"
+    : "Pending";
+  const clonalStatus = mlBusy
+    ? "Running"
+    : mlResult?.clonal_evolution?.nodes
+    ? "Complete"
+    : mlError
+    ? "Failed"
+    : "Pending";
+  const resistanceStatus = mlBusy
+    ? "Running"
+    : mlResult?.cisplatin_prediction
+    ? "Complete"
+    : mlError
+    ? "Failed"
+    : "Pending";
+  const evidenceStatus = mlBusy
+    ? "Running"
+    : mlResult
+    ? mlResult.dbSaved
+      ? "Complete"
+      : "Ready"
+    : mlError
+    ? "Failed"
+    : "Pending";
+
+  const stages = [
+    ["Input inspection", inputStatus],
+    ["Signature fitting", sigStatus],
+    ["Pathway mapping", pathwayStatus],
+    ["Clonal reconstruction", clonalStatus],
+    ["Resistance forecasting", resistanceStatus],
+    ["Evidence verification", evidenceStatus],
+  ];
+
+  const note = mlError
+    ? `ML pipeline error: ${mlError}`
+    : mlBusy
+    ? "Running live FastAPI models (signatures, clonal tree & drug resistance)…"
+    : mlResult
+    ? `Pipeline complete · ${mlResult.matched_genes?.length || 0} model genes matched · Cisplatin ${mlResult.cisplatin_prediction?.status || "N/A"}${mlResult.dbSaved ? " · Saved to MongoDB" : ""}.`
+    : data
+    ? "Input inspection complete. Waiting for ML response."
+    : "Start with a .maf, .vcf, or .pdf file to run the live pipeline.";
+
+  return <section className="panel pipeline"><PanelTitle title="Analysis workflow" sub="Live status from genomic input to ML findings."/>
+    <div className="workflow-list">{stages.map(([name,status],i)=>{
+      const isDone = status === "Complete";
+      const cls = isDone ? "good" : status === "Running" || status === "Checking" ? "attention" : status === "Failed" ? "attention" : i === 0 ? "attention" : "";
+      return <div className={"workflow-row "+(i===0?"first":"")} key={name}>
+        <span className={"workflow-node "+(isDone?"done":"")}>{isDone?"✓":String(i+1).padStart(2,"0")}</span>
+        <strong>{name}</strong>
+        <span className={"stage-status "+cls}>{status}</span>
+      </div>;
+    })}</div>
+    <div className="workflow-note"><span className="status-dot"/> {note}</div>
   </section>;
 }
 

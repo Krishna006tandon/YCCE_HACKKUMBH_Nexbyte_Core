@@ -1,5 +1,7 @@
 import React, { useRef, useState } from "react";
-import { analyzePdfReport } from "../api";
+import { analyzeUploadedFile } from "../api";
+import ClonalPlots from "./ClonalPlots";
+import { SignatureBreakdown } from "./CosmicSimilarityPanel";
 
 function formatDrugItem(item) {
   if (typeof item === "string") return item;
@@ -10,50 +12,56 @@ function formatDrugItem(item) {
   return score !== undefined ? `${name} (${Number(score).toFixed(2)})` : name;
 }
 
-export default function PdfReportPanel() {
+export default function PdfReportPanel({ externalResult = null, externalBusy = false, externalError = "" }) {
   const inputRef = useRef(null);
   const [selectedFile, setSelectedFile] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [result, setResult] = useState(null);
+  const [localResult, setLocalResult] = useState(null);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!selectedFile || loading) return;
     setLoading(true);
     setError("");
-    setResult(null);
+    setLocalResult(null);
     try {
-      const data = await analyzePdfReport(selectedFile);
-      setResult(data);
+      const data = await analyzeUploadedFile(selectedFile);
+      setLocalResult(data);
     } catch (err) {
       setError(
         err.response?.data?.details?.detail ||
           err.response?.data?.error ||
           err.message ||
-          "PDF analysis failed."
+          "Analysis failed."
       );
     } finally {
       setLoading(false);
     }
   };
 
+  const result = localResult || externalResult;
+  const activeError = error || externalError;
+  const isBusy = loading || externalBusy;
+
   return (
     <section className="panel" style={{ marginTop: "1rem" }}>
       <div className="panel-heading">
         <div>
-          <h2>PDF Report Drug-Resistance Analysis</h2>
-          <p>Upload a clinical/genomic PDF report to predict Cisplatin &amp; multi-drug sensitivity.</p>
+          <h2>ML Drug-Resistance &amp; PDF Report Analysis</h2>
+          <p>
+            Automatically triggered when you upload a <strong>.MAF / .VCF</strong> above, or upload a clinical <strong>.PDF</strong> report below.
+          </p>
         </div>
-        <span className="format-tag">PDF</span>
+        <span className="format-tag">{result?.input_type || "PDF / MAF / VCF"}</span>
       </div>
 
       <form onSubmit={handleSubmit} style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", alignItems: "center", marginBottom: "1rem" }}>
         <input
           ref={inputRef}
           type="file"
-          accept=".pdf,application/pdf"
-          disabled={loading}
+          accept=".pdf,.maf,.vcf,application/pdf"
+          disabled={isBusy}
           onChange={(e) => {
             setSelectedFile(e.target.files[0] || null);
             setError("");
@@ -62,18 +70,18 @@ export default function PdfReportPanel() {
         <button
           className="btn primary"
           type="submit"
-          disabled={!selectedFile || loading}
+          disabled={!selectedFile || isBusy}
         >
-          {loading ? "Analyzing PDF…" : "Analyze PDF Report"}
+          {loading ? "Running ML models…" : "Analyze Report / File"}
         </button>
-        {selectedFile && (
+        {(selectedFile || localResult) && (
           <button
             className="text-button"
             type="button"
-            disabled={loading}
+            disabled={isBusy}
             onClick={() => {
               setSelectedFile(null);
-              setResult(null);
+              setLocalResult(null);
               setError("");
               if (inputRef.current) inputRef.current.value = "";
             }}
@@ -83,17 +91,25 @@ export default function PdfReportPanel() {
         )}
       </form>
 
-      {error && (
+      {externalBusy && !loading && (
+        <div style={{ marginBottom: "1rem", fontSize: "0.9rem", opacity: 0.85 }}>
+          Running live Python ML models (Cisplatin + multi-drug resistance)…
+        </div>
+      )}
+
+      {activeError && (
         <div role="alert" className="error-message" style={{ marginBottom: "1rem" }}>
-          {error}
+          {activeError}
         </div>
       )}
 
       {result && (
         <div style={{ display: "grid", gap: "1rem", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>
           <div style={{ padding: "0.85rem", border: "1px solid rgba(148,163,184,0.2)", borderRadius: "8px" }}>
-            <strong style={{ display: "block", marginBottom: "0.35rem" }}>Matched Genes</strong>
+            <strong style={{ display: "block", marginBottom: "0.35rem" }}>Source &amp; Matched Genes</strong>
             <p style={{ margin: 0, fontSize: "0.9rem" }}>
+              <strong>{result.filename}</strong> ({result.input_type})
+              <br />
               {result.matched_genes?.length ? result.matched_genes.join(", ") : "None detected"}
             </p>
           </div>
@@ -137,22 +153,52 @@ export default function PdfReportPanel() {
             </ul>
           </div>
 
+          <div style={{ gridColumn: "1 / -1", padding: "0.95rem", border: `1px solid ${result.cosmic_signatures ? "rgba(52,211,153,0.35)" : "rgba(251,191,36,0.35)"}`, borderRadius: "8px", background: "rgba(15,23,42,0.35)" }}>
+            {result.cosmic_signatures ? (
+              <SignatureBreakdown signatures={result.cosmic_signatures} />
+            ) : (
+              <div style={{ display: "grid", gap: "0.4rem", fontSize: "0.88rem" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
+                  <strong>COSMIC v3.4 Cosine Similarity</strong>
+                  {result.cosmic_reference_summary && (
+                    <span style={{ fontSize: "0.76rem", padding: "2px 8px", borderRadius: "999px", background: "rgba(56,189,248,0.16)", color: "#38bdf8", border: "1px solid rgba(56,189,248,0.35)" }}>
+                      Model 1 Cohort Mean: {result.cosmic_reference_summary.mean_cosine_similarity} ({result.cosmic_reference_summary.reference_samples} samples)
+                    </span>
+                  )}
+                </div>
+                <p style={{ margin: 0, opacity: 0.85 }}>
+                  Uploaded sample ID <strong>{result.sample_id || "unknown"}</strong> is not in the pre-fitted COSMIC v3.4 reference matrix (e.g. <code>TCGA-3C-AALI-01</code>).
+                  {result.cosmic_reference_summary && (
+                    <> Live Model 1 HQ90 cohort cosine similarity range: <strong>{result.cosmic_reference_summary.min_cosine_similarity}</strong> – <strong>{result.cosmic_reference_summary.max_cosine_similarity}</strong>.</>
+                  )}{" "}
+                  Open the <strong>Mutational signatures</strong> tab to look up any reference TCGA sample ID.
+                </p>
+              </div>
+            )}
+          </div>
+
+          {result.vaf_summary && (
+            <div style={{ padding: "0.85rem", border: "1px solid rgba(148,163,184,0.2)", borderRadius: "8px" }}>
+              <strong style={{ display: "block", marginBottom: "0.35rem" }}>VAF Clonal Summary</strong>
+              <p style={{ margin: 0, fontSize: "0.9rem" }}>
+                Mean VAF: <strong>{result.vaf_summary.mean_vaf}</strong>
+                <br />
+                Trunk (≥25%): <strong>{result.vaf_summary.trunk_clones_ge_25pct}</strong> · Branch (&lt;25%):{" "}
+                <strong>{result.vaf_summary.branch_clones_lt_25pct}</strong>
+              </p>
+            </div>
+          )}
+
           {result.note && (
             <div style={{ gridColumn: "1 / -1", padding: "0.85rem", border: "1px solid rgba(148,163,184,0.2)", borderRadius: "8px", fontSize: "0.88rem" }}>
               <strong>Note:</strong> {result.note}
+              {result.dbSaved && <span style={{ marginLeft: "0.75rem", opacity: 0.75 }}>(Saved to MongoDB)</span>}
             </div>
           )}
         </div>
       )}
 
-      <div style={{ marginTop: "1.25rem" }}>
-        <strong style={{ display: "block", marginBottom: "0.5rem" }}>Clonal Evolution Tree &amp; Fishplot</strong>
-        <img
-          src="/clonal_tree_and_fishplot.png"
-          alt="Clonal Evolution Tree and Fishplot"
-          style={{ width: "100%", maxWidth: "100%", borderRadius: "8px", border: "1px solid rgba(148,163,184,0.2)" }}
-        />
-      </div>
+      <ClonalPlots clonalEvolution={result?.clonal_evolution} />
     </section>
   );
 }

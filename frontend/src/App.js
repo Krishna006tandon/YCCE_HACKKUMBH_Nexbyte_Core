@@ -2,6 +2,9 @@ import React,{useEffect,useState} from "react";
 import FileUploader from "./components/FileUploader";
 import MutationTable from "./components/MutationTable";
 import PdfReportPanel from "./components/PdfReportPanel";
+import ClonalPlots from "./components/ClonalPlots";
+import CosmicSimilarityPanel from "./components/CosmicSimilarityPanel";
+import { analyzeUploadedFile } from "./api";
 import {SummaryCards,Pipeline,SignaturePanel,ChromosomePanel,VariantClassPanel,AllelePanel,ReadinessPanel,PathwayPanel,EvolutionPanel,SimulatorPanel,BenchmarkPanel,EvidencePanel} from "./components/AnalysisPanels";
 import {MAX_FILE_SIZE,fileFormat,parseMutationText,fingerprint,exportInspection} from "./utils/mutationParser";
 
@@ -29,9 +32,12 @@ function App(){
   const [hash,setHash]=useState(null);
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
+  const [mlResult,setMlResult]=useState(null);
+  const [mlBusy,setMlBusy]=useState(false);
+  const [mlError,setMlError]=useState("");
   useEffect(()=>{window.scrollTo(0,0);},[active]);
 
-  function clearFile(){setFile(null);setData(null);setRaw("");setHash(null);setError("");}
+  function clearFile(){setFile(null);setData(null);setRaw("");setHash(null);setError("");setMlResult(null);setMlError("");}
   function pickFile(selected){
     if(!selected||busy)return;
     clearFile();
@@ -49,6 +55,15 @@ function App(){
       const parsed=parseMutationText(content,fileFormat(file.name));
       const digest=await fingerprint(buffer);
       setRaw(content);setHash(digest);setData(parsed);
+      setMlBusy(true);setMlError("");setMlResult(null);
+      try{
+        const res=await analyzeUploadedFile(file);
+        setMlResult(res);
+      }catch(mlErr){
+        setMlError(mlErr.response?.data?.details?.detail||mlErr.response?.data?.error||mlErr.message||"Backend ML analysis failed.");
+      }finally{
+        setMlBusy(false);
+      }
     }catch(err){setError(err.message||"Unable to inspect file.");}
     finally{setBusy(false);}
   }
@@ -77,8 +92,8 @@ function App(){
         {active==="overview"&&<>
           {!data&&<div className="hero-strip"><div className="hero-line"/><div><strong>Start with mutation calls</strong><span>Use a MAF or VCF. FASTQ, BAM and PDF reports are not accepted.</span></div><div className="hero-format"><span>.maf</span><span>.vcf</span></div></div>}
           {data&&<><div className="section-title"><h3>Input overview</h3><button type="button" className="text-button" onClick={()=>setActive("readiness")}>Data readiness →</button></div><SummaryCards data={data}/></>}
-          <div className="upload-grid"><FileUploader file={file} busy={busy} error={error} data={data} onPick={pickFile} onAnalyze={analyzeFile} onClear={clearFile} onSample={changeSample}/><Pipeline data={data} busy={busy}/></div>
-          <PdfReportPanel/>
+          <div className="upload-grid"><FileUploader file={file} busy={busy} error={error} data={data} onPick={pickFile} onAnalyze={analyzeFile} onClear={clearFile} onSample={changeSample}/><Pipeline data={data} busy={busy} mlResult={mlResult} mlBusy={mlBusy} mlError={mlError}/></div>
+          <PdfReportPanel externalResult={mlResult} externalBusy={mlBusy} externalError={mlError}/>
           {data?.skipped>0&&<div className="warning-message" role="status">{data.skipped.toLocaleString()} unreadable in-scope records skipped. Review input quality before proceeding.</div>}
           {!data&&<><div className="section-title"><h3>Input overview</h3><button type="button" className="text-button" onClick={()=>setActive("readiness")}>Data readiness →</button></div><SummaryCards data={data}/></>}
           <div className="two-columns"><SignaturePanel data={data} compact/><ChromosomePanel data={data}/></div>
@@ -86,9 +101,9 @@ function App(){
         </>}
         {active==="readiness"&&<ReadinessPanel data={data} hash={hash}/>}
         {active==="variants"&&<MutationTable data={data} key={tableKey}/>}
-        {active==="signatures"&&<div className="two-columns"><SignaturePanel data={data}/><VariantClassPanel data={data}/></div>}
+        {active==="signatures"&&<><div className="two-columns"><SignaturePanel data={data}/><VariantClassPanel data={data}/></div><CosmicSimilarityPanel initialSignatures={mlResult?.cosmic_signatures}/></>}
         {active==="pathways"&&<PathwayPanel data={data}/>}
-        {active==="evolution"&&<><EvolutionPanel data={data}/><section className="panel" style={{marginTop:"1rem"}}><div className="panel-heading"><div><h2>Clonal Evolution Tree &amp; Fishplot</h2><p>Subclone hierarchy and clonal dynamics visualization.</p></div></div><img src="/clonal_tree_and_fishplot.png" alt="Clonal Evolution Tree and Fishplot" style={{width:"100%",borderRadius:"8px",border:"1px solid rgba(148,163,184,0.2)"}}/></section></>}
+        {active==="evolution"&&<><EvolutionPanel data={data}/><section className="panel" style={{marginTop:"1rem"}}><div className="panel-heading"><div><h2>Clonal Evolution Tree &amp; Fishplot</h2><p>Live phylogeny and clonal prevalence generated from your uploaded file.</p></div></div><ClonalPlots clonalEvolution={mlResult?.clonal_evolution}/></section></>}
         {active==="simulator"&&<SimulatorPanel/>}
         {active==="benchmark"&&<BenchmarkPanel/>}
         {active==="evidence"&&<EvidencePanel/>}
