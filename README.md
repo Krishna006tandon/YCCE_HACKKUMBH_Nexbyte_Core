@@ -14,56 +14,28 @@ An offline-capable **research** application for inspecting somatic MAF/VCF files
 
 No PDF analysis, remote service, database, network call during analysis, static patient result, or unverified drug ranking is used. A single bulk sample cannot establish clone ancestry or resistance.
 
-## One startup workflow (Windows PowerShell)
+## M09 production startup on Windows
 
-Keep all reference datasets outside the repository. Set `MED03_DATA_DIR` to the folder containing the locally acquired assets (see [DATA_MANIFEST.json](./DATA_MANIFEST.json)).
-
-### One-time setup
-
-From the repository root:
+Use a clean checkout of `recovery/submission` with Python 3.11 and Node.js (tested with 24.11.0). Prepare dependencies and the dashboard once from the repository root. Installation can require internet access. Keep all reference assets outside Git and check [the manifest](DATA_MANIFEST.json) and [M08 instructions](eval/M08.md) before use.
 
 ```powershell
 py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r engine\requirements.txt
-Set-Location frontend
-npm ci
+.\.venv\Scripts\python.exe -m pip install -r engine\requirements.txt -r eval\requirements.txt pytest
+npm.cmd --prefix frontend ci --no-audit --no-fund
+$env:GENERATE_SOURCEMAP='false'
+npm.cmd --prefix frontend run build
 ```
 
-### Run the application
-
-Open two PowerShell terminals at the repository root.
-
-**Terminal 1 — local analysis API**
+Start the offline application with the following stage paths, adjusting them on other machines. The launcher serves the production frontend and API together at [127.0.0.1:8002](http://127.0.0.1:8002/). It uses `frontend/build` unless `MED03_BUILD_DIR` points to a separate production build.
 
 ```powershell
-$env:MED03_DATA_DIR = 'C:\path\to\med03-data'
-.\.venv\Scripts\python.exe -m engine.api
+$env:MED03_DATA_DIR="$HOME\Desktop\med03-data"
+$env:MED03_HG19_2BIT='D:\med03-data\reference\hg19.2bit'
+$env:MED03_ID83_FILE='D:\med03-data\M08_ID83_audit\COSMIC_v3.4_ID_GRCh37.txt'
+.\.venv\Scripts\python.exe -m engine.release
 ```
 
-The API binds to `127.0.0.1:8000`.
-
-**Terminal 2 — React application**
-
-```powershell
-Set-Location frontend
-npm start
-```
-
-Open `http://localhost:3000`. If the engine is unavailable, local inspection remains usable and analysis errors are shown; no fallback or precomputed result is substituted.
-
-### M05R redesigned preview on port 3001
-
-The redesign is a separate React development server and does not replace the verified port-3000 dashboard. Keep the loopback API running on `127.0.0.1:8000`, then start the preview from a second PowerShell terminal at the repository root:
-
-```powershell
-Set-Location frontend
-$env:HOST = '127.0.0.1'
-$env:PORT = '3001'
-$env:REACT_APP_DEMO_INPUT_DIR = 'C:\path\to\M06_Stage_Demo_Inputs_20261219'
-npm start
-```
-
-Open `http://localhost:3001`. Set `REACT_APP_DEMO_INPUT_DIR` to the local fixture directory before startup so the in-app **Demo guide** displays the full paths; if unset, it displays the fixture folder name. The development-only proxy in `frontend/src/setupProxy.js` forwards `/api` and `/health` to the local engine; it does not persist or upload files to a remote service. The guide lists verified M06 fixtures and settings, not precomputed results. The **Report** view exports only the current matched engine response, its source versions, evidence links, and returned limitations; print-to-PDF uses the rendered React report.
+Follow [the submission walkthrough](SUBMISSION.md) for the M08 exome demo and regression commands. The dashboard reads pinned aggregates from `GET /api/evaluation`. It shows ID83 counts and fits separately from SBS96, with unavailable or partial states when context, reference data or event counts are insufficient. Report exports use the matched analysis response.
 
 ### CLI
 
@@ -81,9 +53,9 @@ Optional inputs:
 
 The browser exposes the same settings. The upload is sent only to the loopback API when the user runs analysis; no raw input is saved by the server.
 
-## Current evaluation and limitations
+## Evaluation and limitations
 
-The [Model evaluation](./EVAL_REPORT.md) panel separates the held-out synthetic signature-recovery benchmark from M03's exploratory TCGA BRCA histology feature-table AUROCs. The exploratory combined features did not improve over the baseline (delta −0.09625); matrix build/territory provenance and endpoint approval remain unresolved, so these results are not a validated predictive-lift gate or clinical claim. Exact measurements and commands are in [EVAL_REPORT.md](./EVAL_REPORT.md). COSMIC, Reactome, NCBI, CIViC, and hg19 reference checksums and limitations are recorded in [DATA_MANIFEST.json](./DATA_MANIFEST.json); keep raw source files local and review their licenses before redistribution.
+On 646 additional patients from the same study, combined AUROC was 0.79340 versus 0.68911 for ten genes. Reactome alone reached 0.79759. The earlier exploratory comparison lost 0.09625 AUROC. See [all results](EVAL_REPORT.md), [M07 methods](eval/M07.md) and [M08 classification checks](eval/M08.md). Synthetic mixture recovery and scenario projections provide no evidence of clinical effectiveness. Review source licenses before redistribution.
 
 The generated visual direction and its application-specific overrides are documented in [design-system/clonalforecaster-med-03/MASTER.md](./design-system/clonalforecaster-med-03/MASTER.md) and [design-system/clonalforecaster-med-03/pages/dashboard.md](./design-system/clonalforecaster-med-03/pages/dashboard.md).
 

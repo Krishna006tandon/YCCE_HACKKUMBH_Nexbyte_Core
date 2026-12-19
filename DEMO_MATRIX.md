@@ -1,5 +1,7 @@
 # M06 Stage Demo Matrix
 
+**M09 release.** Use [the M08 exome composite](SUBMISSION.md) for the primary demo. The M06 fixtures below retain their original territory and limitations.
+
 This sanitized record summarizes the live demo verified on `recovery/final` at baseline `30eb17baf34b8f017970910e0c4514f726ed7ac4`. Generated inputs, raw data, run outputs, and screenshots remain outside Git. Exact local file paths and fixture hashes are in the private local matrix under `MED03_DATA_DIR\M06_Stage_Demo_Inputs_20261219\DEMO_MATRIX.md`.
 
 ## Recommended demonstration

@@ -28,6 +28,12 @@ Combined lift 95% paired stratified bootstrap interval **[+0.05529, +0.15181]** 
 | Independent indexed stress test | 0.92905 | 0.98550 | 0.34396 | 54/72 | 0.95010 |
 | Separate unseen components | 0.96553 | 0.99161 | 0.66023 | 34/36 | 0.98097 |
 
-COSMIC v3.4 GRCh37 exome, 86 components. Development selected forward NNLS penalties 4 for the replay and 1 for stress testing. Only 3/18 stress mixtures with 50 events reached 0.90. These are non-human simulations. No universal recovery claim, ID83 validation or treatment inference.
+COSMIC v3.4 GRCh37 exome, 86 components. Development selected forward NNLS penalties 4 for the replay and 1 for stress testing. Only 3/18 stress mixtures with 50 events reached 0.90. These are non-human simulations. These SBS simulations cannot validate ID83, establish universal recovery or guide treatment.
 
-[Reproduction, seeds, hardware and checks](eval/M07.md) · [Aggregate results](eval/aggregates/) · [Manifest](DATA_MANIFEST.json) · Evaluated code `8ffb22ae39419d003c92d370de6494cbf467cc0d`. Release tag pending Aryan’s integration.
+[Reproduction, seeds, hardware and checks](eval/M07.md) · [Aggregate results](eval/aggregates/) · [Manifest](DATA_MANIFEST.json) · Evaluated code `8ffb22ae39419d003c92d370de6494cbf467cc0d`.
+
+## M09 release verification
+
+The production dashboard and local API at application commit `8de70c55e2711e4c11ea6c863f84981660c07acf` reproduced the M07 aggregate display and [M08 demo](SUBMISSION.md). The 600-SNP composite gave SBS96 cosine 0.98159, 20 pathways and three candidate CCF groups. This measures spectrum reconstruction on synthetic input. It does not measure signature weight recovery. The demo contains zero indels, so ID83 was unavailable.
+
+Separately, the [M08 differential check](eval/M08.md) matched upstream classification on 2,554 normalized events across all 83 channels and excluded five complex cases. Equivalent MAF and VCF encodings of 100 verified deletions gave identical counts and fits. This checks implementation agreement only. Accuracy of biological exposures and the 50-event fitting cutoff remain unvalidated.

@@ -1,5 +1,7 @@
 # Design System Master File
 
+**M09 release.** The integrated workbench at 127.0.0.1:8002 uses the M08 exome demo. Evaluation reads /api/evaluation independently of uploads. Show per-module limitations and computed, partial or unavailable status. Present ID83 separately from SBS96. Preserve explicit scenario factors and the research-only label. The [release guide](../../SUBMISSION.md) supersedes earlier preview notes.
+
 > **LOGIC:** When building a specific page, first check `design-system/pages/[page-name].md`.
 > If that file exists, its rules **override** this Master file.
 > If not, strictly follow the rules below.

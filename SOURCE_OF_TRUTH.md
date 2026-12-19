@@ -1,4 +1,6 @@
 # ClonalForecaster · MED-03 — recovery source of truth
+
+**M09 release.** Use [SUBMISSION.md](SUBMISSION.md) for the integrated release, [README.md](README.md) for startup and [EVAL_REPORT.md](EVAL_REPORT.md) for measured scope. M07 and M08 are integrated with the tested UI. Older milestones below describe their own checkpoints.
 Team Nexbyte Core | 19 December 2026 IST | Recovery v1
 Owner: Aryan (integration and submission). ChatGPT: engineering mentor. Copilot A/B: implementation. Codex: final hardening.
 This document and CONTRACT.md govern the recovery branch. The local historical docs and SoloKit are reference material, not parallel active plans. Official handbook pp. 3–6, 14–16, 44 has precedence.
