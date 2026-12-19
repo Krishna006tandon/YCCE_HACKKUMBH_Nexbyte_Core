@@ -41,13 +41,13 @@ def fixture(channels, counts, directory):
     return parsed["variants"], hashlib.sha256(raw + fasta).digest()
 
 
-def score(data, seed, candidates):
+def score(data, seed, candidates, groups=GROUPS):
     channels, names, matrix = _load_reference(data)
     rng = np.random.default_rng(seed)
     digest = hashlib.sha256()
     results = {key: [] for key in candidates}
     with tempfile.TemporaryDirectory() as temp:
-        for group in GROUPS:
+        for group in groups:
             for burden in BURDENS:
                 for _ in range(3):
                     truth = np.zeros(len(names))
@@ -76,6 +76,21 @@ def summarize(rows):
                 meanTotalVariation=float(np.mean([r[4] for r in rows])))
 
 
+# Additional identity challenge frozen after the first stress test. No retraining.
+UNSEEN = (("SBS20", "SBS21"), ("SBS14", "SBS10a", "SBS10b"), ("SBS36", "SBS18"))
+UNSEEN_SEED = 7120253
+
+
+def challenge(data):
+    key = ("nnls", 1.)
+    values, digest = score(data, UNSEEN_SEED, [key], UNSEEN)
+    rows = values[key]
+    return dict(syntheticOnly=True, seed=UNSEEN_SEED, solver=key, inputDigest=digest,
+                overall=summarize(rows),
+                byGroup={g: summarize([r for r in rows if r[1] == g]) for g in sorted({r[1] for r in rows})},
+                byBurden={n: summarize([r for r in rows if r[0] == n]) for n in BURDENS})
+
+
 def run(data, development_only=False):
     dev, digest = score(data, DEV, CANDIDATES)
     selected = max(dev, key=lambda k: summarize(dev[k])["weight"]["mean"])
@@ -95,8 +110,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--development-only", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--development-only", action="store_true")
+    mode.add_argument("--unseen", action="store_true")
     args = parser.parse_args()
-    result = run(args.data_dir, args.development_only)
+    result = challenge(args.data_dir) if args.unseen else run(args.data_dir, args.development_only)
     args.out.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf8")
-    print(result["selected"], result.get("overall"))
+    print(result.get("selected", result.get("solver")), result.get("overall"))
