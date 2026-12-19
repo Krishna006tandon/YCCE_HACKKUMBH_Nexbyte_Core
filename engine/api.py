@@ -120,6 +120,11 @@ def analyze_bytes(
             copy_number_bytes, copy_number_filename, parsed["sampleId"]
         )
     signatures = analyze_signatures(variants, config)
+    if parsed["qc"]["annotationOnly"] and signatures["status"] != "unavailable":
+        signatures["status"] = "partial"
+        signatures["limitations"].append(
+            f'{parsed["qc"]["annotationOnly"]} annotated contexts lack local reference verification'
+        )
     pathways = analyze_pathways(variants, config)
 
     if clones_module is None:

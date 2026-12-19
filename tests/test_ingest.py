@@ -153,6 +153,16 @@ class IngestTests(unittest.TestCase):
             self.assertIsNone(parsed["variants"][0]["context"])
             self.assertIn("unavailable", parsed["qc"]["warnings"][0])
 
+    def test_conflicting_reference_headers_and_annotation_only_warning(self):
+        vcf = (b"#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+               b"SIM\t2\t.\tC\tT\t.\tPASS\tCTX=ACA\n"
+               b"SIM\t5\t.\tC\tT\t.\tPASS\tCTX=ACA\n")
+        with self.assertRaisesRegex(InputValidationError, "conflicting reference"):
+            parse_input(b"##reference=hg19\n##reference=GRCh38\n" + vcf, "x.vcf", "S")
+        parsed = parse_input(vcf, "x.vcf", "S")
+        self.assertEqual(parsed["qc"]["annotationOnly"], 2)
+        self.assertEqual(len(parsed["qc"]["warnings"]), 1)
+
     def test_duplicate_variants_are_counted_as_skipped(self):
         maf = (
             "Hugo_Symbol\tChromosome\tStart_Position\tReference_Allele\tTumor_Seq_Allele2"

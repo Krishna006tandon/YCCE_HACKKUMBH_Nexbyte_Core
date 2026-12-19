@@ -384,8 +384,9 @@ def _parse_maf(
                     if context and context != sequence:
                         _unique_warning(warnings, "MAF annotation disagrees with reference, using reference")
                     context = sequence
+                    variant["contextSource"] = "reference"
                 except InputValidationError as error:
-                    _unique_warning(warnings, f"Reference context unavailable at {chrom}:{pos}: {error}")
+                    _unique_warning(warnings, f"Reference context unavailable on {chrom} ({error})")
             variant["context"] = context
             if context is not None:
                 contextualized += 1
@@ -424,7 +425,10 @@ def _parse_vcf(
             match = re.search(r"(?:GRCh)?(37|38)|hg(19|38)", token, re.IGNORECASE)
             if match:
                 build_token = match.group(0)
-                vcf_reference_build = _normalize_build(build_token)
+                declared = _normalize_build(build_token)
+                if vcf_reference_build and declared != vcf_reference_build:
+                    raise InputValidationError("VCF contains conflicting reference builds")
+                vcf_reference_build = declared
         if line.startswith("#CHROM"):
             columns = line.split("\t")
             if len(columns) < 8:
@@ -561,13 +565,15 @@ def _parse_vcf(
                 try:
                     sequence = reference.sequence(chrom, pos - 1, pos + 1)
                 except InputValidationError as error:
-                    _unique_warning(warnings, f"Reference context unavailable at {chrom}:{pos}: {error}")
+                    _unique_warning(warnings, f"Reference context unavailable on {chrom} ({error})")
                     sequence = None
                 if sequence is not None and sequence[1] != ref:
                     skipped += 1
                     _unique_warning(warnings, f"Reference allele mismatch; skipped VCF record at {chrom}:{pos}")
                     continue
                 variant["context"] = sequence
+                if sequence is not None:
+                    variant["contextSource"] = "reference"
                 contextualized += sequence is not None
             if len(ref) == len(alt) == 1 and variant["context"] is None:
                 context_value = info_values.get("CTX") or info_values.get("CONTEXT")
@@ -646,12 +652,16 @@ def parse_input(
     finally:
         if isinstance(reference, Hg19):
             reference.close()
+    annotated = sum(1 for v in variants if v["context"] and v.get("contextSource") != "reference")
+    if annotated:
+        _unique_warning(warnings, f"{annotated} annotation-only contexts checked against input REF but not local sequence")
     return {
         "sampleId": selected_sample,
         "genomeBuild": resolved_build,
         "variants": variants,
         "qc": {
             "format": input_format,
+            "annotationOnly": annotated,
             **qc,
             "warnings": warnings,
         },
