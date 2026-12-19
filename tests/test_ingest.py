@@ -127,6 +127,32 @@ class IngestTests(unittest.TestCase):
         self.assertEqual(parsed["qc"]["skippedRecords"], 1)
         self.assertTrue(any("Reference allele mismatch" in warning for warning in parsed["qc"]["warnings"]))
 
+    def test_twobit_boundaries_and_context_parity(self):
+        from engine.ingest import Hg19
+        reader = Hg19.__new__(Hg19)
+        reader.genome = {"chr1": "aCgtN"}
+        for start in (0, 3, 4):
+            with self.assertRaises(InputValidationError):
+                reader.sequence("1", start, start + 2)
+        maf = (b"Chromosome\tStart_Position\tReference_Allele\tTumor_Seq_Allele2\tTumor_Sample_Barcode\n"
+               b"1\t2\tC\tT\tS1\n")
+        vcf = (b"#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+               b"chr1\t2\t.\tC\tT\t.\tPASS\t.\n")
+        with patch("engine.ingest._reference_for_build", return_value=reader), patch.object(reader, "close") as close:
+            for raw, name in [(maf, "a.maf"), (vcf, "b.vcf")]:
+                parsed = parse_input(raw, name, "S1", "GRCh37")
+                self.assertEqual(parsed["variants"][0]["context"], "ACG")
+            self.assertEqual(close.call_count, 2)
+
+    def test_unverified_twobit_never_provides_context(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {"MED03_HG19_2BIT": ""}):
+            (Path(directory) / "hg19.2bit").write_bytes(b"invalid")
+            raw = (b"#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+                   b"1\t2\t.\tC\tT\t.\tPASS\t.\n")
+            parsed = parse_input(raw, "a.vcf", "S1", "GRCh37", data_dir=directory)
+            self.assertIsNone(parsed["variants"][0]["context"])
+            self.assertIn("unavailable", parsed["qc"]["warnings"][0])
+
     def test_duplicate_variants_are_counted_as_skipped(self):
         maf = (
             "Hugo_Symbol\tChromosome\tStart_Position\tReference_Allele\tTumor_Seq_Allele2"
