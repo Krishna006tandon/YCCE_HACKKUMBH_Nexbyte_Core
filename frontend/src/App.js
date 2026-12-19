@@ -5,8 +5,9 @@ import ClonalPlots from "./components/ClonalPlots";
 import { analyzeUploadedFile, getEngineHealth } from "./api";
 import {
   SummaryCards, Pipeline, SignaturePanel, VariantClassPanel, ReadinessPanel,
-  PathwayPanel, EvolutionPanel, SimulatorPanel, BenchmarkPanel, EvidencePanel,
+  PathwayPanel, EvolutionPanel, SimulatorPanel, EvidencePanel,
 } from "./components/AnalysisPanels";
+import BenchmarkPanel from "./components/Evaluation";
 import ResearchReport from "./components/ResearchReport";
 import DemoGuidePanel from "./components/DemoGuidePanel";
 import {
@@ -29,14 +30,14 @@ const workflow = [
 const descriptions = {
   overview: "A run-centered view of measured findings from the local research engine.",
   input: "Inspect one MAF or VCF locally, confirm metadata, and run supported modules.",
-  signatures: "Review observed SBS96 channels and fitted COSMIC signature weights.",
+  signatures: "Review SBS96 and ID83 counts, fitted weights and reference limitations.",
   pathways: "Explore API-returned Reactome gene-pathway membership and provenance.",
   clones: "Review VAF/CCF clusters, uncertainty, and candidate ancestry hypotheses.",
   simulator: "Run normalized relative-selection scenarios with explicit user assumptions.",
   evidence: "Review exact CIViC matches, or abstain when context does not match.",
-  benchmark: "Separate synthetic software recovery from exploratory cohort evaluation.",
+  benchmark: "Review same-study histology discrimination and independent synthetic recovery.",
   report: "Export a printable report, JSON, or CSV from the current engine response.",
-  demo: "Use verified M06 fixture paths and settings for a reproducible local demonstration.",
+  demo: "Run the M08 exome composite through the local engine.",
   readiness: "Review input completeness, provenance, and additional data requirements.",
   variants: "Filter, sort, and review locally inspected mutation records.",
 };
@@ -63,7 +64,7 @@ function ModuleHighlights({ response, onNavigate }) {
     ["signatures", "signatures", "Signature fit"],
     ["pathways", "pathways", "Reactome"],
     ["clones", "clones", "Clone inference"],
-    ["scenario", "forecast", "Scenario"],
+    ["simulator", "forecast", "Scenario"],
     ["evidence", "evidence", "CIViC evidence"],
   ];
   return <section className="module-highlights" aria-label="Analysis module summary">
@@ -206,6 +207,7 @@ function App() {
         parsed = parseMutationText(content, format, parsed.samples[0]);
       }
       const digest = await fingerprint(buffer);
+      if (currentRequest !== requestId.current || controller.signal.aborted) return;
       if (!digest) throw new Error("This browser cannot verify the upload SHA-256; local inspection remains available.");
       setRaw(content);
       setHash(digest);
@@ -269,6 +271,7 @@ function App() {
     invalidateRequest();
     setResponse(null);
     setMlError("");
+    setSelectionFactors({});
     if (Object.prototype.hasOwnProperty.call(settings, "genomeBuild")) setGenomeBuild(settings.genomeBuild);
     if (Object.prototype.hasOwnProperty.call(settings, "territory")) setTerritory(settings.territory);
     if (Object.prototype.hasOwnProperty.call(settings, "purity")) setPurity(settings.purity);

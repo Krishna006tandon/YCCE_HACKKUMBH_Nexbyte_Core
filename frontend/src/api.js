@@ -40,3 +40,14 @@ export async function getEngineHealth(signal) {
   if (!response.ok) throw new Error(`Local analysis engine returned HTTP ${response.status}.`);
   return response.json();
 }
+
+export async function getEvaluation(signal) {
+  const response = await fetch(`${API_BASE}/api/evaluation`, { cache: "no-store", signal });
+  if (!response.ok) throw new Error("Evaluation unavailable");
+  const payload = await response.json();
+  if (payload.status !== "computed" || !payload.lift?.additional?.models?.combined ||
+      !payload.lift?.exploratory?.models || !payload.stress?.byBurden?.["50"] ||
+      !payload.unseen?.overall?.weight || !payload.stress?.overall?.weight ||
+      !payload.sourceCommit || !Array.isArray(payload.limitations)) throw new Error("Incomplete evaluation");
+  return payload;
+}

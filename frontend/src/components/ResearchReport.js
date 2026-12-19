@@ -1,4 +1,5 @@
 import React from "react";
+import IndelResult from "./IndelResult";
 
 const MODULES = [
   ["signatures", "Mutational signatures"],
@@ -103,7 +104,8 @@ function ModuleReport({ name, module }) {
       )}
       {name === "Mutational signatures" && (
         <>
-          <p>Reconstruction cosine: {module.reconstructionCosine == null ? "unavailable" : Number(module.reconstructionCosine).toFixed(4)}</p>
+          <IndelResult result={module.indels}/>
+          <p>SBS96 reconstruction cosine: {module.reconstructionCosine == null ? "unavailable" : Number(module.reconstructionCosine).toFixed(4)}</p>
           {weights.length > 0 && <ul>{weights.map((item) => <li key={item.signature}>{item.signature}: {(100 * item.fraction).toFixed(2)}%</li>)}</ul>}
         </>
       )}
@@ -111,7 +113,7 @@ function ModuleReport({ name, module }) {
         <ul>{items.map((item) => <li key={item.id}>{item.name} · score {Number(item.score).toFixed(3)} · {item.directGenes.join(", ")}</li>)}</ul>
       )}
       {name === "Candidate clones" && nodes.length > 0 && (
-        <ul>{nodes.map((node) => <li key={node.id}>{node.label}: {node.prevalence == null ? "unavailable" : `${(100 * node.prevalence).toFixed(1)}% ${node.prevalenceType}`} · {node.variantCount} variants</li>)}</ul>
+        <ul>{nodes.map((node) => <li key={node.id}>{node.label || node.id}: {node.prevalence == null ? "unavailable" : `${(100 * node.prevalence).toFixed(1)}% ${node.prevalenceType}`} · {node.variantCount} variants</li>)}</ul>
       )}
       {name === "Scenario" && scenarios.map((scenario) => (
         <div key={scenario.name}>

@@ -1,4 +1,5 @@
 import React from "react";
+import IndelResult from "./IndelResult";
 import { SBS_TYPES, AF_BINS, VARIANT_TYPES, formatCount, percent } from "../utils/mutationParser";
 
 const sbsColors = ["#386dd6","#7554bb","#0b8c81","#cb872e","#c75c6e","#6076b8"];
@@ -25,7 +26,8 @@ export function Pipeline({data,busy,mlResult,mlBusy,mlError}) {
   const moduleStatus=(name)=>mlBusy?"Running":mlResult?.result?.[name]?.status|| (mlError?"Error":"Awaiting run");
   const stages = [
     ["Input inspection", busy ? "Inspecting" : data ? "Available" : "Awaiting file"],
-    ["SBS96 / COSMIC fit", moduleStatus("signatures")],
+    ["Signature analysis", moduleStatus("signatures")],
+    ["ID83 indels", mlBusy ? "Running" : mlResult?.result?.signatures?.indels?.status || (mlError ? "Error" : "Awaiting run")],
     ["Reactome mapping", moduleStatus("pathways")],
     ["Candidate clone clusters", moduleStatus("clones")],
     ["User-defined scenario", moduleStatus("forecast")],
@@ -63,12 +65,13 @@ export function SignaturePanel({data,signature,compact=false}) {
     {data?<div className="spectrum">{SBS_TYPES.map((type,i)=><div className="spectrum-row" key={type}><span className="mono">{type}</span><div className="bar-track"><div style={{width:(data.counts[type]/max*100)+"%",background:sbsColors[i]}}/></div><strong>{formatCount(data.counts[type])}</strong></div>)}</div>:<Empty symbol="▥">Counts are calculated after file inspection.</Empty>}
     <p className="fine-print">Descriptive SBS6 counts, not COSMIC signature weights. SBS96 requires reference sequence context.</p>
     {signature&&<div className="research-result">
-      <div className="result-status"><strong>SBS96 refitting</strong><span className={"status-pill "+signature.status}>{signature.status}</span></div>
+      <div className="result-status"><strong>SBS96 refitting</strong><span className={"status-pill "+(signature.weights?.length ? signature.status : "unavailable")}>{signature.weights?.length ? signature.status : "unavailable"}</span></div>
       {signature.method&&<p className="fine-print">{signature.method} · {signature.sourceVersion}</p>}
       {signature.sbs96?.length>0&&<><h3>Observed SBS96 channel counts</h3><div className="sbs96-grid">{signature.sbs96.map(row=><div key={row.channel} title={`${row.channel}: ${row.count}`}><span>{row.channel}</span><i style={{height:`${Math.max(2,100*row.count/max96)}%`}}/><strong>{row.count}</strong></div>)}</div></>}
       {signature.weights?.length>0&&<><h3>Fitted COSMIC weights</h3><div className="weight-list">{[...signature.weights].sort((a,b)=>b.fraction-a.fraction).map(row=><div key={row.signature}><span>{row.signature}</span><div className="bar-track"><div style={{width:`${100*row.fraction}%`}}/></div><strong>{(100*row.fraction).toFixed(1)}%</strong></div>)}</div></>}
       <p className="fine-print">Reconstruction cosine: {signature.reconstructionCosine==null?"unavailable":Number(signature.reconstructionCosine).toFixed(4)}. This measures spectrum reconstruction, not known-weight recovery.</p>
-      {[...(signature.limitations||[]),...(signature.indels?.limitations||[])].map((item,index)=><p className="limitation" key={index}>{item}</p>)}
+      {(signature.limitations||[]).map((item,index)=><p className="limitation" key={index}>{item}</p>)}
+      <IndelResult result={signature.indels}/>
     </div>}
     {!signature&&!compact&&<div className="pending-panel"><strong>No engine result</strong><p>Inspect a file and run the local engine. A missing compatible reference remains explicitly unavailable.</p></div>}
   </section>;
@@ -237,7 +240,7 @@ export function SimulatorPanel({clones,forecast,selectionFactors,onFactorChange,
         </label>)}
         <button type="button" className="btn primary" disabled={busy||!Object.keys(selectionFactors).length} onClick={onRun}>Run hypothetical scenario</button>
       </div>
-      {forecast?.status==="unavailable"?<p className="limitation">{forecast.limitations.join(" ")}</p>:forecast?.scenarios?.map(scenario=><div className="scenario-result" key={scenario.name}>
+      {forecast?.status==="unavailable"?null:forecast?.scenarios?.map(scenario=><div className="scenario-result" key={scenario.name}>
         <strong>{scenario.name}</strong><span>Simulated · not observed clinical progression · relative fractions</span>
         <div className="scenario-table"><div><strong>Clone</strong>{scenario.timepoints.map(t=><strong key={t}>Step {t}</strong>)}</div>
           {scenario.series.map(row=><div key={row.cloneId}><strong>{row.cloneId}</strong>{row.values.map((value,index)=><span key={index}>{(100*value).toFixed(1)}%</span>)}</div>)}
@@ -248,39 +251,6 @@ export function SimulatorPanel({clones,forecast,selectionFactors,onFactorChange,
     </>}
     <p className="fine-print">Simulations are deterministic illustrations of explicit user assumptions, not clinical predictions or treatment recommendations.</p>
   </section>;
-}
-export function BenchmarkPanel() {
-  return <div className="module-stack">
-    <section className="panel">
-      <PanelTitle title="Synthetic signature recovery" sub="Held-out synthetic VCF benchmark; not patient or cohort evidence" tag="24 synthetic VCFs"/>
-      <div className="metric-grid benchmark-metrics">
-        <Stat label="Known-weight cosine · mean" value="0.99028" description="Median 0.99947 · minimum 0.86600"/>
-        <Stat label="At least 0.90" value="23 / 24" description="95.83% of held-out synthetic inputs"/>
-        <Stat label="Reconstruction cosine · mean" value="0.99107" description="Spectrum reconstruction, not weight recovery"/>
-      </div>
-      <p className="fine-print">Synthetic mixtures used independent known weights and a separate development split. These software-recovery measurements do not establish clinical or cohort performance.</p>
-    </section>
-    <section className="panel">
-      <PanelTitle title="Exploratory TCGA BRCA feature-table evaluation" sub="Patient-disjoint ductal-versus-lobular histology split; endpoint approval is unconfirmed" tag="Exploratory only"/>
-      <div className="table-scroll"><table className="mutation-table">
-        <thead><tr><th>Held-out feature set</th><th>AUROC</th><th>Delta vs. baseline</th></tr></thead>
-        <tbody>
-          <tr><td>Team-defined 10-gene baseline</td><td>0.75625</td><td>0</td></tr>
-          <tr><td>COSMIC signature features only</td><td>0.64750</td><td>−0.10875</td></tr>
-          <tr><td>Reactome pathway features only</td><td>0.54750</td><td>−0.20875</td></tr>
-          <tr><td>Signature + Reactome features</td><td>0.66000</td><td>−0.09625</td></tr>
-        </tbody>
-      </table></div>
-      <div className="quality-grid evaluation-details">
-        <div className="quality-card"><strong>Matched labels</strong><p>250 samples · 199 ductal / 51 lobular</p></div>
-        <div className="quality-card"><strong>Held-out patients</strong><p>50 samples · 40 ductal / 10 lobular</p></div>
-        <div className="quality-card"><strong>Sample ID join</strong><p>275 / 275 matrix columns matched study samples</p></div>
-        <div className="quality-card"><strong>Matrix provenance</strong><p>Build and territory unresolved; 0 / 275 per-sample totals matched public GRCh37 SNP rows</p></div>
-      </div>
-      <p className="limitation"><strong>No positive lift:</strong> combined features were 0.09625 AUROC below the baseline on this exploratory holdout.</p>
-      <p className="fine-print">Seed 20261219; patient-disjoint 60/20/20 split (train 150, development 50, held-out 50). Signature penalty and model selection used development data; top-20 Reactome pathways were selected on training data. The baseline uses TP53, KRAS, NRAS, BRAF, PIK3CA, EGFR, PTEN, APC, ERBB2, and MYC. Matrix provenance is unresolved; this is not a validated predictive-lift gate or clinical result.</p>
-    </section>
-  </div>;
 }
 export function EvidencePanel({result,diseaseContext}) {
   const sources=[["CIViC","Official nightly clinical evidence summaries","https://civicdb.org/downloads/nightly/"],["COSMIC","Curated reference mutational signatures","https://cancer.sanger.ac.uk/signatures/"],["Reactome","Biological pathway knowledgebase","https://reactome.org/"]];
