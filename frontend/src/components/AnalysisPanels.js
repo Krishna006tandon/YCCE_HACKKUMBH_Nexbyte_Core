@@ -122,21 +122,97 @@ export function ReadinessPanel({data,hash}) {
   </div>;
 }
 
-export function PathwayPanel({data,result}) {
-  return <div className="two-columns">
-    <section className="panel"><PanelTitle title="Annotated genes" sub="Most frequent gene labels in the selected input"/>{data?.topGenes.length?<div className="gene-list">{data.topGenes.map(g=><div key={g.name}><span>{g.name}</span><div className="bar-track"><div style={{width:(100*g.count/data.topGenes[0].count)+"%"}}/></div><strong>{g.count}</strong></div>)}</div>:<Empty title="No annotated genes available">A MAF with gene annotations is needed for this view.</Empty>}<p className="fine-print">Frequency is not pathogenicity, gene importance or pathway enrichment.</p></section>
-    <section className="panel"><PanelTitle title="Reactome pathway membership" sub="Degree-normalized gene–pathway propagation" tag={result?.status||"Awaiting run"}/>
-      {!result||result.status==="unavailable"?<Empty title="Pathway result unavailable">{(result?.limitations||["Run the local engine on an input with gene annotations."]).join(" ")}</Empty>:<>
-        <div className="pathway-list">{result.items.map(item=><article className="pathway-item" key={item.id}>
-          <div className="result-status"><strong>{item.name}</strong><span>{Number(item.score).toFixed(3)}</span></div>
-          <div className="bar-track"><div style={{width:`${100*item.score}%`}}/></div>
-          <p><strong>Direct input genes:</strong> {item.directGenes.join(", ")||"None"}</p>
-          <p><strong>Propagated membership genes:</strong> {item.networkGenes.join(", ")||"None"}</p>
-          <a href={item.evidenceUrl} target="_blank" rel="noreferrer">Reactome source ↗</a>
-        </article>)}</div>
-        {(result.limitations||[]).map((item,index)=><p className="limitation" key={index}>{item}</p>)}
-      </>}
-    </section>
+function safeExternalUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function PathwayGraph({result}) {
+  const pathways=(result?.items||[]).slice(0,8);
+  const pathwayIds=new Set(pathways.map(item=>item.id));
+  const edges=(result?.edges||[]).filter(edge=>pathwayIds.has(edge.target));
+  const geneDegrees=new Map();
+  edges.forEach(edge=>geneDegrees.set(edge.source,(geneDegrees.get(edge.source)||0)+1));
+  const genes=[...geneDegrees.entries()]
+    .sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))
+    .slice(0,12)
+    .map(([gene])=>gene);
+  const geneIds=new Set(genes);
+  const visibleEdges=edges.filter(edge=>geneIds.has(edge.source));
+  if(!pathways.length||!genes.length) {
+    return <Empty title="Reactome graph unavailable">No API-returned gene-to-pathway edges are available for this result.</Empty>;
+  }
+  const width=920;
+  const height=Math.max(310,Math.max(genes.length,pathways.length)*42+70);
+  const rowY=(index,count)=>42+index*(height-84)/Math.max(1,count-1);
+  const geneY=new Map(genes.map((gene,index)=>[gene,rowY(index,genes.length)]));
+  const pathwayY=new Map(pathways.map((item,index)=>[item.id,rowY(index,pathways.length)]));
+  const directGenes=new Set(pathways.flatMap(item=>item.directGenes||[]));
+
+  return <div className="pathway-graph-wrap">
+    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Reactome gene-to-pathway membership graph">
+      <title>API-returned Reactome gene-pathway membership graph</title>
+      <text x="36" y="24" className="graph-column-label">INPUT GENES</text>
+      <text x="640" y="24" className="graph-column-label">RANKED REACTOME PATHWAYS</text>
+      {visibleEdges.map((edge,index)=>{
+        const weight=Number(edge.weight);
+        const strokeWidth=Number.isFinite(weight)?Math.max(1,Math.min(4,1+weight*12)):1;
+        return <line key={`${edge.source}-${edge.target}-${index}`} x1="210" y1={geneY.get(edge.source)} x2="620" y2={pathwayY.get(edge.target)} stroke="#83aaa7" strokeWidth={strokeWidth} opacity="0.55"><title>{edge.source} → {edge.target} · normalized membership weight {Number.isFinite(weight)?weight.toFixed(4):"unavailable"}</title></line>;
+      })}
+      {genes.map(gene=><g key={gene}>
+        <circle className={directGenes.has(gene)?"graph-gene direct":"graph-gene propagated"} cx="205" cy={geneY.get(gene)} r="5"/>
+        <text x="188" y={geneY.get(gene)+4} textAnchor="end" className="graph-gene-label">{gene}</text>
+      </g>)}
+      {pathways.map(item=>{
+        const y=pathwayY.get(item.id);
+        const score=Number(item.score);
+        return <g key={item.id}>
+          <rect x="620" y={y-15} width="12" height="30" rx="4" className="graph-pathway-node"/>
+          <text x="646" y={y+4} className="graph-pathway-label">{item.name.length>42?`${item.name.slice(0,39)}…`:item.name}</text>
+          <text x="890" y={y+4} textAnchor="end" className="graph-score">{Number.isFinite(score)?score.toFixed(3):"—"}</text>
+          <title>{item.name} · normalized score {Number.isFinite(score)?score.toFixed(4):"unavailable"}</title>
+        </g>;
+      })}
+    </svg>
+    <div className="graph-legend"><span><i className="legend-gene direct"/>Direct input gene</span><span><i className="legend-gene propagated"/>Propagated membership gene</span><span><i className="legend-edge"/>Reactome membership edge</span></div>
+    <p className="fine-print">Graph shows up to 12 genes and the first 8 ranked pathways from this engine response. Edges encode Reactome membership, not protein interaction or causality.</p>
+  </div>;
+}
+
+export function PathwayPanel({data,result,compact=false}) {
+  const items=result?.items||[];
+  const graphSection=<section className="panel"><PanelTitle title="Gene-to-pathway graph" sub="Only gene-pathway edges returned by the local Reactome engine" tag={result?.status||"Awaiting run"}/>
+      {!result||result.status==="unavailable"
+        ?<Empty title="Pathway result unavailable">{(result?.limitations||["Run the local engine on an input with gene annotations."]).join(" ")}</Empty>
+        :<PathwayGraph result={result}/>}
+      {(result?.limitations||[]).map((item,index)=><p className="limitation" key={index}>{item}</p>)}
+    </section>;
+  if(compact) return graphSection;
+  return <div className="module-stack">
+    {graphSection}
+    <div className="two-columns">
+      <section className="panel"><PanelTitle title="Annotated input genes" sub="Most frequent gene labels in the selected input"/>
+        {data?.topGenes.length?<div className="gene-list">{data.topGenes.map(g=><div key={g.name}><span>{g.name}</span><div className="bar-track"><div style={{width:(100*g.count/data.topGenes[0].count)+"%"}}/></div><strong>{g.count}</strong></div>)}</div>:<Empty title="No annotated genes available">A MAF with gene annotations is needed for this view.</Empty>}
+        <p className="fine-print">Frequency is not pathogenicity, gene importance, or pathway enrichment.</p>
+      </section>
+      <section className="panel"><PanelTitle title="Ranked Reactome membership" sub="Degree-normalized propagation scores"/>
+        {items.length?<div className="pathway-list">{items.map(item=>{
+          const href=safeExternalUrl(item.evidenceUrl);
+          const score=Number(item.score);
+          return <article className="pathway-item" key={item.id}>
+            <div className="result-status"><strong>{item.name}</strong><span>{Number.isFinite(score)?score.toFixed(3):"—"}</span></div>
+            <div className="bar-track"><div style={{width:`${Math.max(0,Math.min(100,100*(Number.isFinite(score)?score:0)))}%`}}/></div>
+            <p><strong>Direct input genes:</strong> {(item.directGenes||[]).join(", ")||"None"}</p>
+            <p><strong>Propagated membership genes:</strong> {(item.networkGenes||[]).join(", ")||"None"}</p>
+            {href&&<a href={href} target="_blank" rel="noreferrer">Reactome source ↗</a>}
+          </article>;
+        })}</div>:<Empty title="No ranked pathways returned">The engine did not return pathway items for this run.</Empty>}
+      </section>
+    </div>
   </div>;
 }
 
@@ -211,10 +287,13 @@ export function EvidencePanel({result,diseaseContext}) {
   return <section className="panel"><PanelTitle title="Evidence library" sub="Reference resources for downstream analysis"/>
     {result&&<div className="research-result"><div className="result-status"><strong>Exact CIViC evidence match</strong><span className={"status-pill "+result.status}>{result.status}</span></div>
       <p className="fine-print">Disease context: {diseaseContext||"not provided"} · {result.sourceVersion||"No local CIViC reference"}</p>
-      {result.items?.length?result.items.map(item=><article className="evidence-item" key={`${item.id}-${item.variant}`}><div className="result-status"><strong>{item.gene} {item.variant}</strong><span>CIViC {item.id} · Level {item.evidenceLevel||"not stated"}</span></div>
-        <p><strong>Disease:</strong> {item.disease} · <strong>Direction:</strong> {item.direction||"not stated"} · <strong>Therapy in record:</strong> {item.drug||"none stated"}</p>
-        <p>{item.description}</p><a href={item.url} target="_blank" rel="noreferrer">Open exact evidence record ↗</a>
-      </article>):<Empty title={result.status==="unavailable"?"Evidence unavailable":"No exact match; evidence unknown"}>{(result.limitations||[]).join(" ")}</Empty>}
+      {result.items?.length?result.items.map(item=>{
+        const href=safeExternalUrl(item.url);
+        return <article className="evidence-item" key={`${item.id}-${item.variant}`}><div className="result-status"><strong>{item.gene} {item.variant}</strong><span>CIViC {item.id} · Level {item.evidenceLevel||"not stated"}</span></div>
+          <p><strong>Disease:</strong> {item.disease} · <strong>Direction:</strong> {item.direction||"not stated"} · <strong>Therapy in record:</strong> {item.drug||"none stated"}</p>
+          <p>{item.description}</p>{href&&<a href={href} target="_blank" rel="noreferrer">Open exact evidence record ↗</a>}
+        </article>;
+      }):<Empty title={result.status==="unavailable"?"Evidence unavailable":"No exact match; evidence unknown"}>{(result.limitations||[]).join(" ")}</Empty>}
       {(result.limitations||[]).map((item,index)=><p className="limitation" key={index}>{item}</p>)}
     </div>}
     <div className="source-grid">{sources.map(([name,desc,url])=><a key={name} href={url} target="_blank" rel="noreferrer" className="source-card"><div><strong>{name}</strong><span aria-hidden="true">↗</span></div><p>{desc}</p><small>Open resource</small></a>)}</div>

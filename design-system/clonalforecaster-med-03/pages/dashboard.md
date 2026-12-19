@@ -1,60 +1,73 @@
-# Dashboard Page Overrides
+# Dashboard page override: research analysis workspace
 
-> **Project:** ClonalForecaster MED-03
-> **Page type:** Existing computational-oncology research workbench
+The UI/UX Pro Max search selected a data-dense dashboard style and a generic
+Enterprise Gateway pattern. Keep the dashboard density/accessibility guidance;
+reject the gateway's marketing hero, sales CTAs, logo carousel, and treatment
+context because this application is a local research workbench.
 
-These rules override the generated Master where it suggests a marketing site. The
-skill's product search matched an analytics dashboard and its data-dense style;
-the generated Enterprise Gateway pattern, sales CTA, hero video, and client-logo
-sections do not apply to this application and must not be added.
+## Composition
 
-## Layout
+- Replace the left-sidebar + stacked overview with a compact navy utility bar
+  and a horizontally scrollable workflow navigation: Overview, Input,
+  Signatures, Pathways, Clones, Scenario, Evidence, Evaluation, and Report.
+- Keep the page on a restrained white/slate canvas with a clear 12-column
+  analysis grid. No hero illustration, gradients, or decorative badges.
+- The overview begins with the active run's actual status, sample ID, input
+  SHA-256, elapsed time, and measured module counts. When no response exists,
+  show an explicit empty state and a clear route to Input.
+- Make the SBS96 chart and fitted weights, API-backed Reactome gene-pathway
+  graph, candidate clone tree, and scenario fishplot prominent. Never prefill
+  these views with fixture results.
+- Keep file upload, settings, and local input inspection in the Input view.
+  Keep the evaluation view clearly separated from per-run results.
 
-- Preserve the current application shell and research-module navigation.
-- Use a compact, persistent sidebar on desktop and a horizontally scrollable
-  navigation row on narrow screens. Keep the work area fluid with a readable
-  maximum width around 1600px.
-- Keep upload, provenance, analysis status, and results in distinct regions.
-  Keep genome build and territory visible; progressively disclose optional
-  purity, disease context, and variant-level copy-number inputs.
-- Do not add a marketing hero, sales/login calls to action, or decorative
-  illustration.
+## Palette and type
 
-## Tokens and typography
+| Role | Token | Value |
+|---|---|---|
+| Deep navigation | `--navy-950` | `#102235` |
+| Navigation surface | `--navy-900` | `#172D43` |
+| Main canvas | `--surface` | `#F4F7FA` |
+| Result cards | `--surface-raised` | `#FFFFFF` |
+| Main text | `--ink` | `#172B3D` |
+| Secondary text | `--slate-600` | `#53697B` |
+| Borders | `--slate-200` | `#D8E1E8` |
+| Primary data/action | `--teal-700` | `#087C72` |
+| Primary hover | `--teal-800` | `#06655E` |
+| Partial/warning | `--amber-800` | `#80520C` |
+| Error | `--red-700` | `#B42332` |
 
-- Default to a light canvas (`#F8FAFC`), white result cards, navy/near-black
-  text (`#0F172A`), muted text (`#475569`), and slate borders (`#CBD5E1`).
-- Use institutional blue (`#1E40AF`) for primary actions and data series.
-  Reserve amber for caveats and partial states; pair it with dark text. Use
-  green only for computed/ready states and red for errors.
-- Keep the generated Fira font pairing as a reference, but do not load remote
-  fonts. Use the existing system sans-serif stack for interface text and a
-  local monospace stack for genomic identifiers and numeric values.
-- Use compact 8–16px spacing within data cards and clear 16–24px separation
-  between analysis sections.
+Use the system sans-serif stack for prose and a local monospace stack for
+coordinates, hashes, sample IDs, and numeric output. Do not fetch Google Fonts
+or other remote assets. Use teal together with labels/shapes; color is never the
+only status or chart encoding.
 
-## Results, evidence, and status
+## Components and states
 
-- Preserve the existing SBS96 spectrum, fitted signature weights, Reactome
-  pathway membership, clone-tree hypothesis, and user-assumption fishplot.
-- Show observed values, units, labels, and provenance beside charts; never use
-  color as the only encoding. Keep accessible text/table alternatives.
-- Render `computed`, `partial`, `unavailable`, `running`, and `error` states
-  distinctly. Keep limitations and stale-response protections visible.
-- Evidence cards must retain exact variant/disease matching, source/version,
-  evidence level, provenance link, and abstention language.
-- Keep the M03 synthetic signature benchmark separate from the exploratory
-  TCGA BRCA histology feature-table results. Display the measured negative
-  combined-feature delta and unresolved matrix provenance; do not imply
-  validated predictive lift or clinical utility.
-- Clone ancestry remains a hypothesis. Scenario fractions are hypothetical
-  and driven only by explicit user assumptions.
+- Use compact 8–16px card spacing, 20–28px section separation, visible keyboard
+  focus, persistent labels, and 44px minimum touch targets.
+- `computed`, `partial`, `unavailable`, `running`, and `error` each need a
+  visible text label and distinct styling. Empty states explain the next action;
+  errors use `role="alert"`; loading retains context and disables duplicate runs.
+- The pathway visualization may draw only `pathways.items` and `pathways.edges`
+  from the active API response. Do not infer links from signatures to therapies
+  or add hardcoded pathway/gene membership.
+- Clone ancestry remains a hypothesis. Show measured prevalence type and
+  uncertainty; label scenario curves as normalized hypothetical relative
+  fractions with user-defined assumptions.
+- Evidence displays retain exact matching, source/version, evidence level,
+  provenance URL, and limitations. Safely render all uploaded/external strings.
+- The Report view is built from the current engine response only. Render it
+  through React text nodes, print with print-specific CSS, and export JSON/CSV
+  without HTML interpolation or unsupported recommendation fields.
+- The demo guide lists the verified M06 fixture filenames and settings only;
+  every run must be recomputed by the engine.
 
-## Interaction and responsive behavior
+## Responsive behavior
 
-- Keep keyboard focus visible, labels persistent, and errors announced.
-- Respect `prefers-reduced-motion`; use only short state transitions and no
-  scroll-reveal animation or added animation dependency.
-- At laptop and smaller widths, collapse the upload/results grid before the
-  sidebar navigation; avoid horizontal page scrolling at 375px, 768px,
-  1024px, and 1440px.
+- At 1440px, preserve broad chart areas and the two-column result layout.
+- At 1024px, collapse side-by-side scientific panels before reducing chart
+  labels or hiding provenance.
+- At 768px and 375px, workflow navigation scrolls within its own row, charts
+  and tables fit the viewport, and no page-level horizontal scroll is allowed.
+- Respect `prefers-reduced-motion`; use short opacity/color transitions only.
