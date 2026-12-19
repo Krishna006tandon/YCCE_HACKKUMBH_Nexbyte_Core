@@ -1,6 +1,77 @@
 import React, { useEffect, useState } from "react";
 import { getBaselineMetrics, simulateTherapy, getGroundedEvidence, getHistory, predictAllDrugs } from "../api";
 
+export function ValidationMetricsCards({ validation }) {
+  const list = validation?.quantile_evaluations || [];
+  if (!list.length) return null;
+
+  return (
+    <div style={{ marginTop: "1rem" }}>
+      <div style={{ fontSize: "0.76rem", color: "#475569", marginBottom: "6px" }}>
+        <strong>Model Validation Metrics (Live-computed from held-out test set):</strong>{" "}
+        Calculated dynamically from <code>model3_cisplatin_best_predictions.csv</code> (a single unlabeled patient file has no ground-truth IC50).
+      </div>
+      <div style={{ display: "grid", gap: "1rem", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))" }}>
+      {list.map((q) => {
+        const [[tn, fp], [fn, tp]] = q.confusion_matrix || [[0, 0], [0, 0]];
+        const pct = (v) => `${(Number(v) * 100).toFixed(2)}%`;
+        return (
+          <div
+            key={q.cohort}
+            style={{
+              padding: "14px 16px",
+              borderRadius: "10px",
+              border: "1px solid #cbd5e1",
+              background: "#f8fafc",
+              color: "#0f172a",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
+              <strong style={{ fontSize: "0.94rem" }}>{q.cohort} (n={q.n})</strong>
+              <span style={{ fontSize: "0.72rem", fontWeight: 700, padding: "2px 8px", borderRadius: "999px", background: "rgba(11,140,129,0.12)", color: "#0f766e" }}>
+                Cutoff: {q.optimal_cutoff}
+              </span>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: "6px", textAlign: "center", marginBottom: "10px" }}>
+              {[
+                ["ROC-AUC", q.roc_auc],
+                ["Accuracy", q.accuracy],
+                ["Precision", q.precision],
+                ["Recall", q.recall],
+                ["F1-Score", q.f1_score],
+              ].map(([lbl, val]) => (
+                <div key={lbl} style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "7px", padding: "6px 4px" }}>
+                  <div style={{ fontSize: "0.66rem", color: "#64748b", fontWeight: 600 }}>{lbl}</div>
+                  <div style={{ fontSize: "0.84rem", fontWeight: 800, color: lbl === "ROC-AUC" || lbl === "F1-Score" ? "#0b8c81" : "#0f172a" }}>
+                    {pct(val)}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px", fontSize: "0.76rem", textAlign: "center" }}>
+              <div style={{ background: "#ecfdf5", border: "1px solid #a7f3d0", borderRadius: "6px", padding: "6px" }}>
+                <strong>TN: {tn}</strong> <span style={{ color: "#475569" }}>(True Sensitive)</span>
+              </div>
+              <div style={{ background: "#fffbeb", border: "1px solid #fde68a", borderRadius: "6px", padding: "6px" }}>
+                <strong>FP: {fp}</strong> <span style={{ color: "#475569" }}>(False Resistant)</span>
+              </div>
+              <div style={{ background: "#fef2f2", border: "1px solid #fecaca", borderRadius: "6px", padding: "6px" }}>
+                <strong>FN: {fn}</strong> <span style={{ color: "#475569" }}>(Missed Resistant)</span>
+              </div>
+              <div style={{ background: "#ecfdf5", border: "1px solid #a7f3d0", borderRadius: "6px", padding: "6px" }}>
+                <strong>TP: {tp}</strong> <span style={{ color: "#475569" }}>(True Resistant)</span>
+              </div>
+            </div>
+          </div>
+        );
+      })}
+      </div>
+    </div>
+  );
+}
+
 export function LiveBenchmarkPanel() {
   const [metrics, setMetrics] = useState(null);
   const [error, setError] = useState("");
@@ -49,6 +120,8 @@ export function LiveBenchmarkPanel() {
           </p>
         </div>
       </div>
+
+      <ValidationMetricsCards validation={clf} />
 
       {md?.top_drugs?.length > 0 && (
         <section className="panel">

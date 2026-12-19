@@ -1,0 +1,7 @@
+##cancer_type=STAD
+Hugo_Symbol	Chromosome	Start_Position	End_Position	Variant_Classification	Variant_Type	Reference_Allele	Tumor_Seq_Allele2	Tumor_Sample_Barcode	t_alt_count	t_depth
+CDH1	chr16	68846100	68846100	Missense_Mutation	SNP	C	T	BLIND-S01	66	100
+TP53	chr17	7577121	7577121	Missense_Mutation	SNP	G	A	BLIND-S01	44	100
+MIIP	chr1	12082540	12082540	Missense_Mutation	SNP	C	A	BLIND-S01	27	100
+KIF1B	chr1	10324110	10324110	Missense_Mutation	SNP	T	C	BLIND-S01	15	100
+PEX14	chr1	10591244	10591244	Missense_Mutation	SNP	C	T	BLIND-S01	8	100

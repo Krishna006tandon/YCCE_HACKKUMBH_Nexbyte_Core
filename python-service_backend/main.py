@@ -268,6 +268,7 @@ async def analyze_pdf(file: UploadFile = File(...)):
         }
 
     clonal_evolution = _build_clonal_evolution([], matched_genes, cis_res.get("status", "Resistant"))
+    validation_metrics = _compute_cisplatin_auroc_cindex()
 
     return {
         "input_type": "PDF_REPORT",
@@ -277,6 +278,7 @@ async def analyze_pdf(file: UploadFile = File(...)):
         "cisplatin_prediction": cis_res,
         "multi_drug_summary": multi_summary,
         "clonal_evolution": clonal_evolution,
+        "validation_metrics": validation_metrics,
         "genomic_coords_found": len(found_coords),
         "cosmic_sbs96_available": len(found_coords) >= 50,
         "note": (
@@ -736,6 +738,7 @@ async def analyze_genomic(file: UploadFile = File(...)):
         "cosmic_signatures": cosmic_signatures,
         "cosmic_reference_summary": cosmic_reference_summary,
         "clonal_evolution": clonal_evolution,
+        "validation_metrics": _compute_cisplatin_auroc_cindex(),
         "note": (
             f"Live {input_type} analysis completed across {parsed['total_mutations']} mutation records. "
             f"{len(matched_genes)} model-feature genes matched for Cisplatin & "
@@ -964,7 +967,66 @@ def _compute_cisplatin_auroc_cindex():
         "sensitive_count": len(neg_scores),
         "auroc": round(float(auroc), 4),
         "c_index": round(float(c_index), 4),
+        "quantile_evaluations": _compute_quantile_evaluations(df),
     }
+
+
+def _eval_subset(y_true, y_score):
+    n = len(y_true)
+    pos_s = [y_score[i] for i in range(n) if y_true[i] == 1]
+    neg_s = [y_score[i] for i in range(n) if y_true[i] == 0]
+    if not pos_s or not neg_s:
+        return None
+    wins = sum(1.0 if ps > ns else (0.5 if ps == ns else 0.0) for ps in pos_s for ns in neg_s)
+    roc_auc = wins / (len(pos_s) * len(neg_s))
+
+    # Pick cutoff maximizing F1-score over unique predicted scores
+    best = None
+    for thr in sorted(set(y_score)):
+        tp = sum(1 for i in range(n) if y_score[i] >= thr and y_true[i] == 1)
+        fp = sum(1 for i in range(n) if y_score[i] >= thr and y_true[i] == 0)
+        fn = sum(1 for i in range(n) if y_score[i] < thr and y_true[i] == 1)
+        tn = sum(1 for i in range(n) if y_score[i] < thr and y_true[i] == 0)
+        acc = (tp + tn) / n
+        prec = tp / (tp + fp) if (tp + fp) else 0.0
+        rec = tp / (tp + fn) if (tp + fn) else 0.0
+        f1 = (2 * prec * rec / (prec + rec)) if (prec + rec) else 0.0
+        cand = (f1, acc, -abs(fp - fn), thr, tn, fp, fn, tp, prec, rec)
+        if best is None or cand[:3] > best[:3]:
+            best = cand
+
+    f1, acc, _, thr, tn, fp, fn, tp, prec, rec = best
+    return {
+        "n": n,
+        "roc_auc": round(roc_auc, 4),
+        "accuracy": round(acc, 4),
+        "precision": round(prec, 4),
+        "recall": round(rec, 4),
+        "f1_score": round(f1, 4),
+        "optimal_cutoff": round(float(thr), 3),
+        "confusion_matrix": [[tn, fp], [fn, tp]],
+    }
+
+
+def _compute_quantile_evaluations(df):
+    sdf = df.copy()
+    sdf["Actual_LN_IC50"] = pd.to_numeric(sdf["Actual_LN_IC50"], errors="coerce")
+    sdf["Predicted_LN_IC50"] = pd.to_numeric(sdf["Predicted_LN_IC50"], errors="coerce")
+    sdf = sdf.dropna(subset=["Actual_LN_IC50", "Predicted_LN_IC50"]).sort_values("Actual_LN_IC50")
+    n_all = len(sdf)
+    results = []
+    for label, frac in [("Top 25% vs Bottom 25%", 0.25), ("Top 20% vs Bottom 20%", 0.20)]:
+        k = max(1, int(round(n_all * frac)))
+        if k * 2 > n_all:
+            continue
+        low = sdf.iloc[:k]
+        high = sdf.iloc[-k:]
+        y_true = [0] * len(low) + [1] * len(high)
+        y_score = low["Predicted_LN_IC50"].tolist() + high["Predicted_LN_IC50"].tolist()
+        metrics = _eval_subset(y_true, y_score)
+        if metrics:
+            results.append({"cohort": label, **metrics})
+    return results
 
 
 GROUNDED_EVIDENCE_DB = [

@@ -1,0 +1,7 @@
+##cancer_type=BLCA
+Hugo_Symbol	Chromosome	Start_Position	End_Position	Variant_Classification	Variant_Type	Reference_Allele	Tumor_Seq_Allele2	Tumor_Sample_Barcode	t_alt_count	t_depth
+FGFR3	chr4	1803568	1803568	Missense_Mutation	SNP	C	G	BLIND-S03	74	100
+KDM6A	chrX	44922110	44922110	Nonsense_Mutation	SNP	C	T	BLIND-S03	36	100
+CASZ1	chr1	10701122	10701122	Missense_Mutation	SNP	C	T	BLIND-S03	33	100
+UBR4	chr1	19422110	19422110	Missense_Mutation	SNP	G	A	BLIND-S03	18	100
+DISP3	chr1	11538210	11538210	Missense_Mutation	SNP	C	A	BLIND-S03	7	100

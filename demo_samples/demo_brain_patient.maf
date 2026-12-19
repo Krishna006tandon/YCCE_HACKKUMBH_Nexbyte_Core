@@ -1,0 +1,9 @@
+##cancer_type=GBM (Glioblastoma Multiforme)
+##source=MED-03 Demo Patient Report
+Hugo_Symbol	Chromosome	Start_Position	End_Position	Variant_Classification	Variant_Type	Reference_Allele	Tumor_Seq_Allele2	Tumor_Sample_Barcode	t_alt_count	t_depth
+EGFR	chr7	55249071	55249071	Missense_Mutation	SNP	G	A	TCGA-A1-A0SF-01	76	100
+PTEN	chr10	89692905	89692905	Nonsense_Mutation	SNP	C	T	TCGA-A1-A0SF-01	35	100
+EPHA8	chr1	22915410	22915410	Missense_Mutation	SNP	C	G	TCGA-A1-A0SF-01	33	100
+KIF1B	chr1	10324110	10324110	Missense_Mutation	SNP	A	G	TCGA-A1-A0SF-01	30	100
+TTC34	chr1	2691210	2691210	Missense_Mutation	SNP	T	A	TCGA-A1-A0SF-01	14	100
+KIF17	chr1	20994121	20994121	Missense_Mutation	SNP	C	T	TCGA-A1-A0SF-01	8	100
