@@ -1,5 +1,5 @@
 {
-  "manifestVersion": "1.0",
+  "manifestVersion": "1.1",
   "dataDirectoryEnvironmentVariable": "MED03_DATA_DIR",
   "rawAndDerivedDataPolicy": "Keep all reference and cohort files outside Git worktrees. Do not copy patient-level inputs or evaluation samples into the repository.",
   "sources": [
@@ -118,9 +118,9 @@
           }
         ],
         "histologyLabels": "250 concordant samples: 199 ductal and 51 lobular, cross-checked from sample detailed histology and patient ICD-O-3 codes.",
-        "evaluationKind": "Exploratory feature-table evaluation only; matrix build, territory and generation provenance remain unverified."
+        "evaluationKind": "Original historical exploratory feature-table analysis. M07 reuses source records and excludes matrix counts."
       },
-      "blocker": "The stored matrix has exact cohort sample IDs but unverified generation/build/territory provenance and 0/275 per-sample totals matching the public GRCh37 SNP rows. The endpoint is not confirmed organizer-approved and the exploratory held-out combined model does not improve over the baseline.",
+      "blocker": "Stored matrix provenance remains unresolved. M07 uses independent reconstruction. Endpoint and comparator approval remain unconfirmed.",
       "license": "TCGA data are subject to the Broad Institute GDAC TCGA Analysis Pipeline License; verify terms before redistribution."
     },
     {
@@ -254,6 +254,13 @@
         "sha256": "406ead1056d1e15b0e8409920b4473d983e81e7163292cd38d3f926aef62313b",
         "contentSha256": "c2588a209d04ea1bf8e875d68ff6d878a02b1e6db7f97c96c343b13d8928a85b"
       }
-    }
+    },
+    "profileAcquiredDate": "2026-12-19",
+    "profileLocalFile": "profile.json",
+    "originalMatrixUsed": false,
+    "scope": "Research-only TCGA BRCA same-study histology. No capture BED or sample-specific callable territory.",
+    "referenceValidation": "69214 validated SBS and 9773 other REF-concordant events. Excluded 4 non-GRCh37, 973 uncheckable REF and 4262 unsupported contig/sequence records. Zero observed REF mismatches. Numeric 23/24 excluded.",
+    "evaluation": "eval/aggregates/lift.json",
+    "replay": "eval/M07.md"
   }
 }

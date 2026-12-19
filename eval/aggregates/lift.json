@@ -1,0 +1,330 @@
+{
+  "audit": {
+    "original": {
+      "studySamples": 275,
+      "mutationRows": 28809,
+      "samplesWithRecords": 275,
+      "labels": {
+        "sampleClinicalLabelCounts": {
+          "ductal": 202,
+          "lobular": 53,
+          "other_or_missing": 20
+        },
+        "patientHistologyCodeClassCounts": {
+          "ductal": 200,
+          "lobular": 51,
+          "other_or_missing": 24
+        },
+        "concordantBinaryLabelCounts": {
+          "ductal": 199,
+          "lobular": 51
+        },
+        "concordantLabelSamples": 250,
+        "exclusions": {
+          "non_target_or_missing_patient_histology": 5,
+          "non_target_or_missing_sample_histology": 20
+        },
+        "uniquePatients": 275
+      },
+      "checks": {
+        "otherBuild": 2,
+        "uncheckableRef": 328,
+        "unsupportedContigOrSequence": 1476,
+        "validatedOther": 1014,
+        "validatedSbs": 25989
+      },
+      "samplesWithSbs": 275
+    },
+    "additional": {
+      "studySamples": 809,
+      "mutationRows": 55417,
+      "samplesWithRecords": 734,
+      "labels": {
+        "sampleClinicalLabelCounts": {
+          "ductal": 578,
+          "lobular": 148,
+          "other_or_missing": 83
+        },
+        "patientHistologyCodeClassCounts": {
+          "ductal": 568,
+          "lobular": 148,
+          "other_or_missing": 93
+        },
+        "concordantBinaryLabelCounts": {
+          "ductal": 565,
+          "lobular": 144
+        },
+        "concordantLabelSamples": 709,
+        "exclusions": {
+          "non_target_or_missing_patient_histology": 15,
+          "non_target_or_missing_sample_histology": 83,
+          "sample_patient_histology_disagreement": 2
+        },
+        "uniquePatients": 809
+      },
+      "checks": {
+        "otherBuild": 2,
+        "uncheckableRef": 645,
+        "unmappedGeneAmongValidated": 1,
+        "unsupportedContigOrSequence": 2786,
+        "validatedOther": 8759,
+        "validatedSbs": 43225
+      },
+      "samplesWithSbs": 734
+    }
+  },
+  "split": {
+    "train": {
+      "n": 150,
+      "classes": {
+        "ductal": 119,
+        "lobular": 31
+      },
+      "noSbs": 0,
+      "noMappedGenesWithSbs": 0,
+      "sparseBelow100": 132,
+      "patientSetSha256": "73e73f9f5a3adc6ee7cec817458a406a844f72ae8ae39bcc3b8d3b05756ea997"
+    },
+    "development": {
+      "n": 50,
+      "classes": {
+        "ductal": 40,
+        "lobular": 10
+      },
+      "noSbs": 0,
+      "noMappedGenesWithSbs": 0,
+      "sparseBelow100": 39,
+      "patientSetSha256": "e354257d8d2dd639207a3044a0badf898ced3430a48755e2abae30871b21a1b3"
+    },
+    "exploratory": {
+      "n": 50,
+      "classes": {
+        "ductal": 40,
+        "lobular": 10
+      },
+      "noSbs": 0,
+      "noMappedGenesWithSbs": 0,
+      "sparseBelow100": 36,
+      "patientSetSha256": "19753a7fee7a2fe14cbef26de10cdaf53621ce75458d87b5944a97c06bc7b8f4"
+    },
+    "additional": {
+      "n": 646,
+      "classes": {
+        "ductal": 538,
+        "lobular": 108
+      },
+      "noSbs": 63,
+      "noMappedGenesWithSbs": 0,
+      "sparseBelow100": 568,
+      "patientSetSha256": "ee7affe009769d51e0b81d2f39afa99e9f06cb0b5aedf1a50c592ac8224ef9e8"
+    }
+  },
+  "seed": 20261219,
+  "canonicalGenes": [
+    "TP53",
+    "KRAS",
+    "NRAS",
+    "BRAF",
+    "PIK3CA",
+    "EGFR",
+    "PTEN",
+    "APC",
+    "ERBB2",
+    "MYC"
+  ],
+  "selected": {
+    "genes": {
+      "model": "genes",
+      "blocks": [
+        [
+          "genes",
+          10,
+          1.0
+        ]
+      ],
+      "C": 0.01,
+      "devAUROC": 0.6275
+    },
+    "signatures": {
+      "model": "signatures",
+      "blocks": [
+        [
+          "signatures",
+          86,
+          1.0
+        ]
+      ],
+      "C": 100.0,
+      "devAUROC": 0.6475
+    },
+    "burden": {
+      "model": "burden",
+      "blocks": [
+        [
+          "burden",
+          1,
+          1.0
+        ]
+      ],
+      "C": 0.01,
+      "devAUROC": 0.5875
+    },
+    "reactome": {
+      "model": "reactome",
+      "blocks": [
+        [
+          "degree",
+          40,
+          1.0
+        ]
+      ],
+      "C": 0.1,
+      "devAUROC": 0.9
+    },
+    "combined": {
+      "model": "combined",
+      "blocks": [
+        [
+          "genes",
+          10,
+          1.0
+        ],
+        [
+          "signatures",
+          86,
+          0.25
+        ],
+        [
+          "degree",
+          40,
+          1.0
+        ]
+      ],
+      "C": 0.01,
+      "devAUROC": 0.895
+    }
+  },
+  "rankedTrainingPathways": [
+    "R-HSA-9926550",
+    "R-HSA-8876493",
+    "R-HSA-9927418",
+    "R-HSA-111465",
+    "R-HSA-9927432",
+    "R-HSA-9938206",
+    "R-HSA-351906",
+    "R-HSA-9823730",
+    "R-HSA-9958810",
+    "R-HSA-8876384",
+    "R-HSA-9768727",
+    "R-HSA-75153",
+    "R-HSA-9764562",
+    "R-HSA-5626467",
+    "R-HSA-9764561",
+    "R-HSA-9766229",
+    "R-HSA-9924644",
+    "R-HSA-9958825",
+    "R-HSA-9856649",
+    "R-HSA-9734779",
+    "R-HSA-6803211",
+    "R-HSA-6803205",
+    "R-HSA-453274",
+    "R-HSA-69275",
+    "R-HSA-70635",
+    "R-HSA-198933",
+    "R-HSA-5633008",
+    "R-HSA-6804754",
+    "R-HSA-6811555",
+    "R-HSA-139915",
+    "R-HSA-6803207",
+    "R-HSA-114452",
+    "R-HSA-9988426",
+    "R-HSA-556833",
+    "R-HSA-8953897",
+    "R-HSA-6803204",
+    "R-HSA-168898",
+    "R-HSA-69560",
+    "R-HSA-69895",
+    "R-HSA-9723905"
+  ],
+  "developmentCandidates": [
+    {"model": "genes", "blocks": [["genes", 10, 1.0]], "devAUROCByC": {"0.01": 0.6275, "0.1": 0.6275, "1.0": 0.6275, "10.0": 0.6275, "100.0": 0.6275}},
+    {"model": "signatures", "blocks": [["signatures", 86, 1.0]], "devAUROCByC": {"0.01": 0.545, "0.1": 0.545, "1.0": 0.565, "10.0": 0.62, "100.0": 0.6475}},
+    {"model": "burden", "blocks": [["burden", 1, 1.0]], "devAUROCByC": {"0.01": 0.5875, "0.1": 0.5875, "1.0": 0.5875, "10.0": 0.5875, "100.0": 0.5875}},
+    {"model": "reactome", "blocks": [["binary", 10, 1.0]], "devAUROCByC": {"0.01": 0.8175, "0.1": 0.8175, "1.0": 0.8175, "10.0": 0.8175, "100.0": 0.84}},
+    {"model": "combined", "blocks": [["genes", 10, 1.0], ["signatures", 86, 0.25], ["binary", 10, 1.0]], "devAUROCByC": {"0.01": 0.7925, "0.1": 0.79, "1.0": 0.8, "10.0": 0.795, "100.0": 0.81}},
+    {"model": "combined", "blocks": [["genes", 10, 1.0], ["signatures", 86, 0.25], ["binary", 10, 1.0], ["burden", 1, 0.25]], "devAUROCByC": {"0.01": 0.79, "0.1": 0.79, "1.0": 0.8, "10.0": 0.7975, "100.0": 0.8075}},
+    {"model": "combined", "blocks": [["genes", 10, 1.0], ["signatures", 86, 1.0], ["binary", 10, 1.0]], "devAUROCByC": {"0.01": 0.82, "0.1": 0.82, "1.0": 0.8225, "10.0": 0.825, "100.0": 0.835}},
+    {"model": "combined", "blocks": [["genes", 10, 1.0], ["signatures", 86, 1.0], ["binary", 10, 1.0], ["burden", 1, 1.0]], "devAUROCByC": {"0.01": 0.8225, "0.1": 0.8225, "1.0": 0.825, "10.0": 0.8375, "100.0": 0.845}},
+    {"model": "reactome", "blocks": [["binary", 40, 1.0]], "devAUROCByC": {"0.01": 0.8875, "0.1": 0.8875, "1.0": 0.885, "10.0": 0.875, "100.0": 0.88}},
+    {"model": "combined", "blocks": [["genes", 10, 1.0], ["signatures", 86, 0.25], ["binary", 40, 1.0]], "devAUROCByC": {"0.01": 0.885, "0.1": 0.8875, "1.0": 0.8775, "10.0": 0.8675, "100.0": 0.865}},
+    {"model": "combined", "blocks": [["genes", 10, 1.0], ["signatures", 86, 0.25], ["binary", 40, 1.0], ["burden", 1, 0.25]], "devAUROCByC": {"0.01": 0.8875, "0.1": 0.8875, "1.0": 0.8775, "10.0": 0.8675, "100.0": 0.865}},
+    {"model": "combined", "blocks": [["genes", 10, 1.0], ["signatures", 86, 1.0], ["binary", 40, 1.0]], "devAUROCByC": {"0.01": 0.8875, "0.1": 0.885, "1.0": 0.8775, "10.0": 0.875, "100.0": 0.87}},
+    {"model": "combined", "blocks": [["genes", 10, 1.0], ["signatures", 86, 1.0], ["binary", 40, 1.0], ["burden", 1, 1.0]], "devAUROCByC": {"0.01": 0.8875, "0.1": 0.8875, "1.0": 0.8775, "10.0": 0.875, "100.0": 0.875}},
+    {"model": "reactome", "blocks": [["degree", 10, 1.0]], "devAUROCByC": {"0.01": 0.8275, "0.1": 0.8275, "1.0": 0.825, "10.0": 0.8675, "100.0": 0.865}},
+    {"model": "combined", "blocks": [["genes", 10, 1.0], ["signatures", 86, 0.25], ["degree", 10, 1.0]], "devAUROCByC": {"0.01": 0.815, "0.1": 0.815, "1.0": 0.8175, "10.0": 0.8125, "100.0": 0.81}},
+    {"model": "combined", "blocks": [["genes", 10, 1.0], ["signatures", 86, 0.25], ["degree", 10, 1.0], ["burden", 1, 0.25]], "devAUROCByC": {"0.01": 0.815, "0.1": 0.815, "1.0": 0.8175, "10.0": 0.8125, "100.0": 0.8075}},
+    {"model": "combined", "blocks": [["genes", 10, 1.0], ["signatures", 86, 1.0], ["degree", 10, 1.0]], "devAUROCByC": {"0.01": 0.8275, "0.1": 0.8275, "1.0": 0.83, "10.0": 0.8475, "100.0": 0.845}},
+    {"model": "combined", "blocks": [["genes", 10, 1.0], ["signatures", 86, 1.0], ["degree", 10, 1.0], ["burden", 1, 1.0]], "devAUROCByC": {"0.01": 0.8275, "0.1": 0.8325, "1.0": 0.85, "10.0": 0.8675, "100.0": 0.8675}},
+    {"model": "reactome", "blocks": [["degree", 40, 1.0]], "devAUROCByC": {"0.01": 0.895, "0.1": 0.9, "1.0": 0.8975, "10.0": 0.9, "100.0": 0.8825}},
+    {"model": "combined", "blocks": [["genes", 10, 1.0], ["signatures", 86, 0.25], ["degree", 40, 1.0]], "devAUROCByC": {"0.01": 0.895, "0.1": 0.895, "1.0": 0.8825, "10.0": 0.8675, "100.0": 0.85}},
+    {"model": "combined", "blocks": [["genes", 10, 1.0], ["signatures", 86, 0.25], ["degree", 40, 1.0], ["burden", 1, 0.25]], "devAUROCByC": {"0.01": 0.895, "0.1": 0.895, "1.0": 0.8825, "10.0": 0.8675, "100.0": 0.85}},
+    {"model": "combined", "blocks": [["genes", 10, 1.0], ["signatures", 86, 1.0], ["degree", 40, 1.0]], "devAUROCByC": {"0.01": 0.8875, "0.1": 0.885, "1.0": 0.89, "10.0": 0.8875, "100.0": 0.875}},
+    {"model": "combined", "blocks": [["genes", 10, 1.0], ["signatures", 86, 1.0], ["degree", 40, 1.0], ["burden", 1, 1.0]], "devAUROCByC": {"0.01": 0.89, "0.1": 0.8875, "1.0": 0.8875, "10.0": 0.895, "100.0": 0.8825}}
+  ],
+  "additional": {
+    "models": {
+      "genes": {
+        "auroc": 0.6891091835329753,
+        "delta": 0.0
+      },
+      "signatures": {
+        "auroc": 0.5637133415943825,
+        "delta": -0.12539584193859288
+      },
+      "burden": {
+        "auroc": 0.567189866446372,
+        "delta": -0.12191931708660331
+      },
+      "reactome": {
+        "auroc": 0.7975870852264905,
+        "delta": 0.10847790169351512
+      },
+      "combined": {
+        "auroc": 0.7934049290926615,
+        "delta": 0.10429574555968613
+      }
+    },
+    "pairedStratifiedBootstrap95": [
+      0.05528771685254026,
+      0.1518086104226902
+    ]
+  },
+  "exploratory": {
+    "models": {
+      "genes": {
+        "auroc": 0.75625,
+        "delta": 0.0
+      },
+      "signatures": {
+        "auroc": 0.58,
+        "delta": -0.17625000000000002
+      },
+      "burden": {
+        "auroc": 0.55875,
+        "delta": -0.1975
+      },
+      "reactome": {
+        "auroc": 0.765,
+        "delta": 0.008750000000000036
+      },
+      "combined": {
+        "auroc": 0.78,
+        "delta": 0.02375000000000005
+      }
+    },
+    "pairedStratifiedBootstrap95": [
+      -0.16003125000000004,
+      0.21128124999999986
+    ]
+  }
+}
