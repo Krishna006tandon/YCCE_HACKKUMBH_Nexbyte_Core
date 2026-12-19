@@ -291,6 +291,7 @@ def _parse_maf(
     missing = [key for key, index in required.items() if index is None]
     if missing:
         raise InputValidationError(f"MAF is missing required columns: {', '.join(missing)}")
+    end_col = _maf_column(header, ("End_Position",))
     sample_col = _maf_column(header, ("Tumor_Sample_Barcode",))
     gene_col = _maf_column(header, ("Hugo_Symbol", "Gene"))
     context_col = _maf_column(header, ("CONTEXT", "Reference_Context"))
@@ -370,11 +371,14 @@ def _parse_maf(
             if variant["id"] in seen:
                 raise InputValidationError("duplicate locus/allele")
             seen.add(variant["id"])
+            if "-" in (ref, alt) or len(ref) != len(alt):
+                end = row[end_col].strip() if end_col is not None and end_col < len(row) else ""
+                variant["mafEnd"] = int(end) if end.isascii() and end.isdigit() and len(end) <= 10 else None
             context_value = row[context_col] if context_col is not None and context_col < len(row) else ""
-            context = _context_from_sequence(context_value, ref) if len(ref) == 1 and len(alt) == 1 else None
+            context = _context_from_sequence(context_value, ref) if ref in _BASES and alt in _BASES else None
             if context_value and context is None:
                 _unique_warning(warnings, f"MAF context failed base/length validation at line {line_number}")
-            if reference is not None and len(ref) == len(alt) == 1:
+            if reference is not None and ref in _BASES and alt in _BASES:
                 try:
                     sequence = reference.sequence(chrom, pos - 1, pos + 1)
                     if sequence[1] != ref:

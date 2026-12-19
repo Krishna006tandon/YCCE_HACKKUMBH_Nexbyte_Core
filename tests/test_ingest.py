@@ -8,6 +8,7 @@ from engine.ingest import InputValidationError, parse_input
 
 
 class IngestTests(unittest.TestCase):
+    @patch.dict(os.environ, {"MED03_HG19_2BIT": ""})
     def test_maf_sample_isolation_and_context_normalization_input(self):
         maf = (
             "Hugo_Symbol\tChromosome\tStart_Position\tReference_Allele\tTumor_Seq_Allele2"

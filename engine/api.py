@@ -16,6 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from engine.indels import is_candidate
 from engine.ingest import MAX_INPUT_BYTES, InputValidationError, parse_input
 from engine.pathways import GENE_INFO_FILENAME, REACTOME_FILENAME, analyze as analyze_pathways
 from engine.signatures import REFERENCE_FILENAME, analyze as analyze_signatures
@@ -161,10 +162,10 @@ def analyze_bytes(
     snv_count = sum(
         isinstance(variant.get("ref"), str)
         and isinstance(variant.get("alt"), str)
-        and len(variant["ref"]) == len(variant["alt"]) == 1
+        and variant["ref"] in {"A", "C", "G", "T"} and variant["alt"] in {"A", "C", "G", "T"}
         for variant in variants
     )
-    indel_count = len(variants) - snv_count
+    indel_count = sum(is_candidate(v) for v in variants)
     return {
         "schemaVersion": "1.0",
         "runId": run_id,
