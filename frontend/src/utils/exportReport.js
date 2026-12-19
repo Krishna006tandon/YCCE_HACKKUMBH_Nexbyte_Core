@@ -3,6 +3,21 @@ function csvCell(val) {
   return `"${s.replace(/"/g, '""')}"`;
 }
 
+function triggerDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+function baseFilename(result) {
+  return (result?.filename || "med03_report").replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9_-]/g, "_");
+}
+
 export function exportReportCsv(result) {
   if (!result) return;
   const rows = [
@@ -40,25 +55,90 @@ export function exportReportCsv(result) {
   }
 
   const csv = rows.map((r) => r.map(csvCell).join(",")).join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  const base = (result.filename || "med03_report").replace(/\.[^.]+$/, "");
-  a.href = url;
-  a.download = `${base}_analysis.csv`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  triggerDownload(new Blob([csv], { type: "text/csv;charset=utf-8;" }), `${baseFilename(result)}_analysis.csv`);
+}
+
+export function exportReportMarkdown(result) {
+  if (!result) return;
+  const tissues = (result.matched_tissues || []).map((t) => t.replace(/^TISSUE_/i, "")).join(", ") || "None detected";
+  const genes = (result.matched_genes || []).join(", ") || "None detected";
+  const cosmic = result.cosmic_signatures;
+
+  const lines = [
+    `# MED-03 Computational Oncology Report`,
+    `**Team Nexbyte · HackKumbh 2026 (YCCE Nagpur)**`,
+    `**Generated:** ${new Date().toLocaleString()}`,
+    "",
+    "## Patient / File Summary",
+    `- **File:** \`${result.filename}\` (${result.input_type})`,
+    `- **Sample ID:** \`${result.sample_id || "—"}\``,
+    `- **Total Mutations Parsed:** \`${result.total_mutations ?? "—"}\``,
+    `- **Detected Tissue Lineage:** ${tissues}`,
+    `- **Matched Model Genes:** ${genes}`,
+    `- **Drug Response Prediction:** \`${result.cisplatin_prediction?.predicted_ln_ic50 ?? "N/A"}\` (**${result.cisplatin_prediction?.status || "N/A"}**)`,
+    "",
+  ];
+
+  if (cosmic) {
+    lines.push("## COSMIC v3.4 Mutational Signatures");
+    lines.push(`- **Reference Sample:** \`${cosmic.sample_id}\` (${cosmic.method || "reference"})`);
+    lines.push(`- **Cosine Similarity:** **\`${cosmic.cosine_similarity ?? "N/A"}\`** (Target >= 0.90)`);
+    const sigEntries = Object.entries(cosmic.active_signatures || {}).sort((a, b) => b[1] - a[1]);
+    if (sigEntries.length) {
+      lines.push("", "| Signature | Activity |", "| :--- | :---: |");
+      for (const [k, v] of sigEntries) lines.push(`| ${k} | ${Number(v).toFixed(2)} |`);
+    }
+    lines.push("");
+  }
+
+  if (result.vaf_summary) {
+    lines.push("## VAF Clonal Summary");
+    lines.push(`- **Mean VAF:** \`${result.vaf_summary.mean_vaf}\` (n = ${result.vaf_summary.count_with_vaf})`);
+    lines.push(`- **Trunk Clones (≥25%):** \`${result.vaf_summary.trunk_clones_ge_25pct}\``);
+    lines.push(`- **Branch Clones (<25%):** \`${result.vaf_summary.branch_clones_lt_25pct}\``);
+    lines.push("");
+  }
+
+  const nodes = result.clonal_evolution?.nodes || [];
+  if (nodes.length) {
+    lines.push(`## Clonal Evolution Tree (${result.clonal_evolution?.method || ""})`);
+    lines.push("| Level | Clone | Detail | Parent |", "| :---: | :--- | :--- | :--- |");
+    for (const n of nodes) lines.push(`| L${n.level} | ${n.label} | ${n.sublabel} | ${n.parent || "root"} |`);
+    lines.push("");
+  }
+
+  lines.push("## Top Sensitive Drugs");
+  const sens = result.multi_drug_summary?.top_sensitive || [];
+  if (sens.length) {
+    lines.push("| Drug | ln(IC50) | Status |", "| :--- | :---: | :---: |");
+    for (const d of sens) lines.push(`| ${d.drug} | ${d.predicted_ln_ic50} | ${d.status} |`);
+  } else {
+    lines.push("_None available._");
+  }
+  lines.push("");
+
+  lines.push("## Top Resistant Drugs");
+  const res = result.multi_drug_summary?.top_resistant || [];
+  if (res.length) {
+    lines.push("| Drug | ln(IC50) | Status |", "| :--- | :---: | :---: |");
+    for (const d of res) lines.push(`| ${d.drug} | ${d.predicted_ln_ic50} | ${d.status} |`);
+  } else {
+    lines.push("_None available._");
+  }
+  lines.push("");
+
+  if (result.note) {
+    lines.push("---", `> ${result.note}`, "", "_Research use only — not for clinical diagnosis or treatment. Evidence grounded in CIViC, COSMIC v3.4, and Reactome._");
+  }
+
+  triggerDownload(
+    new Blob([lines.join("\n") + "\n"], { type: "text/markdown;charset=utf-8;" }),
+    `${baseFilename(result)}_analysis.md`
+  );
 }
 
 export function exportReportPdf(result) {
   if (!result) return;
-  const win = window.open("", "_blank", "width=900,height=720");
-  if (!win) {
-    alert("Please allow popups to generate the printable PDF report.");
-    return;
-  }
 
   const tissues = (result.matched_tissues || []).map((t) => t.replace(/^TISSUE_/i, "")).join(", ") || "None detected";
   const genes = (result.matched_genes || []).join(", ") || "None detected";
@@ -77,31 +157,30 @@ export function exportReportPdf(result) {
     .map(([k, v]) => `<tr><td>${k}</td><td>${Number(v).toFixed(2)}</td></tr>`)
     .join("");
 
-  win.document.write(`<!doctype html>
+  const html = `<!doctype html>
 <html>
 <head>
   <meta charset="utf-8" />
   <title>MED-03 Analysis Report — ${result.filename}</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #0f172a; margin: 28px; line-height: 1.45; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #0f172a; margin: 24px; line-height: 1.45; }
     h1 { margin: 0; font-size: 20px; color: #0f172a; }
-    .sub { color: #475569; font-size: 12px; margin-bottom: 18px; }
-    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
+    .sub { color: #475569; font-size: 12px; margin-bottom: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
     .card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; background: #f8fafc; }
     .card span { display: block; font-size: 11px; color: #64748b; }
-    .card strong { font-size: 14px; }
-    h2 { font-size: 14px; margin: 18px 0 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 10px; }
-    th, td { border: 1px solid #e2e8f0; padding: 6px 8px; text-align: left; }
+    .card strong { font-size: 13px; }
+    h2 { font-size: 13.5px; margin: 16px 0 6px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-bottom: 10px; }
+    th, td { border: 1px solid #e2e8f0; padding: 5px 8px; text-align: left; }
     th { background: #f1f5f9; }
-    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-    .foot { margin-top: 22px; font-size: 11px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 8px; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .foot { margin-top: 18px; font-size: 10.5px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 8px; }
   </style>
 </head>
 <body>
   <h1>MED-03 Computational Oncology Report</h1>
   <div class="sub">Team Nexbyte · HackKumbh 2026 (YCCE Nagpur) · Generated: ${new Date().toLocaleString()}</div>
-
   <div class="grid">
     <div class="card"><span>File / Type</span><strong>${result.filename} (${result.input_type})</strong></div>
     <div class="card"><span>Detected Tissue</span><strong>${tissues}</strong></div>
@@ -110,14 +189,10 @@ export function exportReportPdf(result) {
     <div class="card"><span>COSMIC Cosine Sim</span><strong>${cosmic?.cosine_similarity ?? "N/A"}</strong></div>
     <div class="card"><span>Mutations Parsed</span><strong>${result.total_mutations ?? "—"}</strong></div>
   </div>
-
   <h2>Matched Model Genes</h2>
   <p style="font-size:12px;margin:0">${genes}</p>
-
   ${sigRows ? `<h2>Active COSMIC v3.4 Signatures (${cosmic.sample_id})</h2><table><thead><tr><th>Signature</th><th>Activity</th></tr></thead><tbody>${sigRows}</tbody></table>` : ""}
-
   ${nodeRows ? `<h2>Clonal Evolution Tree (${result.clonal_evolution?.method || ""})</h2><table><thead><tr><th>Level</th><th>Clone</th><th>Detail</th><th>Parent</th></tr></thead><tbody>${nodeRows}</tbody></table>` : ""}
-
   <div class="two">
     <div>
       <h2>Top Sensitive Drugs</h2>
@@ -128,13 +203,40 @@ export function exportReportPdf(result) {
       <table><thead><tr><th>Drug</th><th>ln(IC50)</th><th>Status</th></tr></thead><tbody>${resRows || "<tr><td colspan='3'>None</td></tr>"}</tbody></table>
     </div>
   </div>
-
   <div class="foot">
     ${result.note || ""}<br/>
     Research use only — not for clinical diagnosis or treatment. Evidence grounded in CIViC, COSMIC v3.4, and Reactome.
   </div>
-  <script>window.onload = function(){ window.print(); };</script>
 </body>
-</html>`);
-  win.document.close();
+</html>`;
+
+  // Hidden iframe avoids ALL browser popup blockers
+  const existing = document.getElementById("med03-print-frame");
+  if (existing) existing.remove();
+
+  const iframe = document.createElement("iframe");
+  iframe.id = "med03-print-frame";
+  iframe.style.position = "fixed";
+  iframe.style.right = "0";
+  iframe.style.bottom = "0";
+  iframe.style.width = "0";
+  iframe.style.height = "0";
+  iframe.style.border = "0";
+  document.body.appendChild(iframe);
+
+  const doc = iframe.contentWindow.document;
+  doc.open();
+  doc.write(html);
+  doc.close();
+
+  setTimeout(() => {
+    try {
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+    } catch (e) {
+      // Fallback: download HTML report so user never loses the export
+      triggerDownload(new Blob([html], { type: "text/html;charset=utf-8;" }), `${baseFilename(result)}_analysis.html`);
+    }
+    setTimeout(() => iframe.remove(), 2000);
+  }, 250);
 }

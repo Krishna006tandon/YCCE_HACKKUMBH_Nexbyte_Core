@@ -3,7 +3,7 @@ import { analyzeUploadedFile } from "../api";
 import ClonalPlots from "./ClonalPlots";
 import { SignatureBreakdown } from "./CosmicSimilarityPanel";
 import BodyHeatmap from "./BodyHeatmap";
-import { exportReportCsv, exportReportPdf } from "../utils/exportReport";
+import { exportReportCsv, exportReportMarkdown, exportReportPdf } from "../utils/exportReport";
 
 function formatDrugItem(item) {
   if (typeof item === "string") return item;
@@ -100,6 +100,13 @@ export default function PdfReportPanel({ externalResult = null, externalBusy = f
               onClick={() => exportReportCsv(result)}
             >
               ↓ Export CSV
+            </button>
+            <button
+              className="btn secondary"
+              type="button"
+              onClick={() => exportReportMarkdown(result)}
+            >
+              ↓ Export .MD
             </button>
             <button
               className="btn secondary"

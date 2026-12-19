@@ -9,6 +9,7 @@ import PathwayNetworkGraph from "./components/PathwayNetworkGraph";
 import { analyzeUploadedFile } from "./api";
 import { SummaryCards, Pipeline, SignaturePanel, ChromosomePanel, VariantClassPanel, AllelePanel, ReadinessPanel, PathwayPanel, EvolutionPanel, SimulatorPanel, BenchmarkPanel, EvidencePanel } from "./components/AnalysisPanels";
 import { MAX_FILE_SIZE, fileFormat, parseMutationText, fingerprint, exportInspection } from "./utils/mutationParser";
+import { exportReportPdf } from "./utils/exportReport";
 
 const groups = [
   { label: "DATA WORKSPACE", items: [["overview", "▦", "Overview"], ["readiness", "✓", "Data readiness"], ["variants", "≡", "Variant explorer"]] },
@@ -95,7 +96,7 @@ function App() {
       </aside>
       <main className="workspace">
         <div className="page-top"><div className="breadcrumb">Workbench <span>/</span> {current[2]}</div><div className={"dataset-status " + (data ? "ready" : "")}><i />{fileState}</div></div>
-        <div className="workspace-heading"><div><h2>{active === "overview" ? "Cancer genomics overview" : current[2]}</h2><p>{descriptions[active]}</p></div><button type="button" className="btn secondary export-btn" disabled={!data || busy} onClick={() => exportInspection(data, hash)}><span aria-hidden="true">↓</span> Export inspection</button></div>
+        <div className="workspace-heading"><div><h2>{active === "overview" ? "Cancer genomics overview" : current[2]}</h2><p>{descriptions[active]}</p></div><button type="button" className="btn secondary export-btn" disabled={(!data && !mlResult) || busy} onClick={() => (mlResult ? exportReportPdf(mlResult) : exportInspection(data, hash))}><span aria-hidden="true">↓</span> {mlResult ? "Export PDF report" : "Export inspection (.md)"}</button></div>
         {active === "overview" && <>
           {!data && <div className="hero-strip"><div className="hero-line" /><div><strong>Start with mutation calls</strong><span>Use a MAF or VCF. FASTQ, BAM and PDF reports are not accepted.</span></div><div className="hero-format"><span>.maf</span><span>.vcf</span></div></div>}
           {data && <><div className="section-title"><h3>Input overview</h3><button type="button" className="text-button" onClick={() => setActive("readiness")}>Data readiness →</button></div><SummaryCards data={data} /></>}
