@@ -1,4 +1,0 @@
-Model,R2,Spearman_Rho,P_Value,RMSE
-Ridge (Top 150),0.082,0.281,0.00437,1.647
-ElasticNet (Top 150),0.132,0.338,0.000539,1.601
-Random Forest (Top 100),0.197,0.365,0.000173,1.54

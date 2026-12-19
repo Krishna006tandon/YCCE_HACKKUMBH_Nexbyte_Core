@@ -12,3 +12,6 @@ private-data/
 *.pkl
 *.maf
 *.vcf
+python-service_backend/models/*.csv
+*.2bit
+*.fa.fai
