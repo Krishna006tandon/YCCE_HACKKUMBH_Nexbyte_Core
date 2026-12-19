@@ -141,21 +141,22 @@ def analyze(variants: list[dict[str, Any]], config: dict[str, Any]) -> dict[str,
         return 1.0 / (denominator**0.5) if denominator else 0.0
 
     direct_pathway_scores: dict[str, float] = {}
-    for gene_id, count in direct_counts.items():
+    # Stable reduction order keeps CLI and API scores identical across hash seeds.
+    for gene_id, count in sorted(direct_counts.items()):
         for pathway_id in gene_to_pathways.get(gene_id, ()):
             direct_pathway_scores[pathway_id] = direct_pathway_scores.get(pathway_id, 0.0) + (
                 count * normalized_edge_weight(gene_id, pathway_id)
             )
 
     propagated_gene_scores: dict[str, float] = {}
-    for pathway_id, score in direct_pathway_scores.items():
+    for pathway_id, score in sorted(direct_pathway_scores.items()):
         for gene_id in pathway_to_genes.get(pathway_id, ()):
             propagated_gene_scores[gene_id] = propagated_gene_scores.get(gene_id, 0.0) + (
                 score * normalized_edge_weight(gene_id, pathway_id)
             )
 
     propagated_pathway_scores: dict[str, float] = {}
-    for gene_id, score in propagated_gene_scores.items():
+    for gene_id, score in sorted(propagated_gene_scores.items()):
         for pathway_id in gene_to_pathways.get(gene_id, ()):
             propagated_pathway_scores[pathway_id] = propagated_pathway_scores.get(pathway_id, 0.0) + (
                 score * normalized_edge_weight(gene_id, pathway_id)
@@ -181,7 +182,7 @@ def analyze(variants: list[dict[str, Any]], config: dict[str, Any]) -> dict[str,
         )
         network_gene_ids = sorted(
             (gene_id for gene_id in pathway_genes if gene_id not in direct_gene_ids),
-            key=lambda gene_id: (-propagated_gene_scores.get(gene_id, 0.0), official_symbols[gene_id]),
+            key=lambda gene_id: (-propagated_gene_scores.get(gene_id, 0.0), official_symbols[gene_id], gene_id),
         )
         network_genes = [
             official_symbols[gene_id]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 import csv
 import re
 import os
@@ -10,6 +11,8 @@ from typing import Any
 
 import numpy as np
 from scipy.optimize import nnls
+
+from engine import indels
 
 
 REFERENCE_FILENAME = "COSMIC_v3.4_SBS_GRCh37_exome.txt"
@@ -166,7 +169,7 @@ def _unavailable(limitations: list[str]) -> dict[str, Any]:
             "status": "unavailable",
             "counts": [],
             "weights": [],
-            "limitations": ["ID83 reference and classification are not installed"],
+            "limitations": ["ID83 requires variant-level input"],
         },
     }
 
@@ -266,14 +269,13 @@ def fit_counts(
             "status": "unavailable",
             "counts": [],
             "weights": [],
-            "limitations": ["No compatible COSMIC ID83 reference and classifier are installed"],
+            "limitations": ["ID83 requires variant-level input"],
         },
     }
 
 
 def analyze(variants: list[dict[str, Any]], config: dict[str, Any]) -> dict[str, Any]:
     """Fit COSMIC v3.4 GRCh37 exome SBS96 signatures to parsed variants."""
-    from collections import Counter
     counts = Counter()
     snvs = 0
     for variant in variants:
@@ -284,6 +286,16 @@ def analyze(variants: list[dict[str, Any]], config: dict[str, Any]) -> dict[str,
         if channel:
             counts[channel] += 1
     result = fit_counts(counts, config)
+    result["indels"] = indels.analyze(variants, config)
+    if result["indels"]["status"] != "unavailable" and result["status"] == "unavailable":
+        result["status"] = "partial"
+        result["limitations"].append("Only the indel module has results")
+    if result["indels"]["status"] == "partial":
+        result["status"] = "partial"
+    if result["indels"]["status"] == "unavailable" and any(map(indels.is_candidate, variants)):
+        result["limitations"].extend(result["indels"]["limitations"])
+        if result["status"] == "computed":
+            result["status"] = "partial"
     if result["status"] != "unavailable" and sum(counts.values()) < snvs:
         result["status"] = "partial"
         result["limitations"].append(f"SBS96 fit used {sum(counts.values())} of {snvs} SNVs with validated context")

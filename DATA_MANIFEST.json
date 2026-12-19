@@ -1,5 +1,5 @@
 {
-  "manifestVersion": "1.1",
+  "manifestVersion": "1.2",
   "dataDirectoryEnvironmentVariable": "MED03_DATA_DIR",
   "rawAndDerivedDataPolicy": "Keep all reference and cohort files outside Git worktrees. Do not copy patient-level inputs or evaluation samples into the repository.",
   "sources": [
@@ -175,6 +175,23 @@
       "status": "verified_local",
       "validation": "File size and SHA-256 verified; 2bit parser opened the assembly; chr1=249250621, chr2=243199373 and chrX=155270560 matched hg19; REF checks found 27003 concordant, 0 mismatches, 1804 not-checkable and 2 non-GRCh37 records. Uncheckable records were excluded from derived mutation features.",
       "blocker": "This reference validates checkable public mutation records; it does not resolve the stored SBS96 matrix's undocumented source build or territory."
+    },
+    {
+      "name": "COSMIC v3.4 ID83 GRCh37 signature matrix",
+      "sourceUrl": "https://raw.githubusercontent.com/SigProfilerSuite/SigProfilerAssignment/v1.1.5/SigProfilerAssignment/data/Reference_Signatures/GRCh37/COSMIC_v3.4_ID_GRCh37.txt",
+      "release": "SigProfilerAssignment v1.1.5, COSMIC v3.4",
+      "genomeBuild": "GRCh37",
+      "territory": "Declared exome or genome. Shared ID reference without exome opportunity renormalization.",
+      "selectionSource": "https://github.com/SigProfilerSuite/SigProfilerAssignment/blob/v1.1.5/SigProfilerAssignment/decompose_subroutines.py#L145-L163",
+      "acquiredAt": "2026-12-19",
+      "localFile": "COSMIC_v3.4_ID_GRCh37.txt",
+      "override": "MED03_ID83_FILE",
+      "bytes": 22118,
+      "sha256": "aa53aafb8a629c8d8df5908df0a9e5d6bda09425a01b0bb37d838f2dc4a20224",
+      "schema": "83 unique ID83 channels by 23 signature profiles, tab-separated.",
+      "validation": "Pinned bytes, finite nonnegative probabilities and unit column sums within 1e-6. See eval/M08.md for scope.",
+      "status": "verified_local",
+      "license": "Keep local. COSMIC redistribution terms have not been independently verified."
     }
   ],
   "m07": {
@@ -262,5 +279,37 @@
     "referenceValidation": "69214 validated SBS and 9773 other REF-concordant events. Excluded 4 non-GRCh37, 973 uncheckable REF and 4262 unsupported contig/sequence records. Zero observed REF mismatches. Numeric 23/24 excluded.",
     "evaluation": "eval/aggregates/lift.json",
     "replay": "eval/M07.md"
+  },
+  "m08": {
+    "guide": "eval/M08.md",
+    "demo": "Composite from M07 training records only. Real exome source loci and annotations. Simulated identifier, counts, copy number and growth. No patient level inference.",
+    "generatedInputs": {
+      "sample": "SIM_EXOME_M08",
+      "seed": 8032026,
+      "build": "GRCh37",
+      "territory": "exome",
+      "profile": "brca_tcga_pan_can_atlas_2018_mutations",
+      "trainingContributors": 142,
+      "loci": 600,
+      "maxPerContributor": 6,
+      "purity": 0.8,
+      "simulated": "Composite sample, counts, VAF, CN, multiplicity, CCF groups and growth assumptions",
+      "source": "Public exome SNP annotations, NCBI symbols and verified hg19 contexts. No patient inference.",
+      "sha256": {
+        "M08_synthetic_exome.maf": "b465c47218e759e2355b5f2cb8072ae91f4f8dfc7fb22cde6d7b59117df8fa6d",
+        "M08_simulated_copy_number.tsv": "91d3dfd2b5cdd99b93a0dbc1e43c107e29c8bdbbec827e9f8cc85a2564c673f8"
+      }
+    },
+    "validation": {
+      "package": "SigProfilerMatrixGenerator==1.6.0, optional offline validation only",
+      "sourceUrl": "https://github.com/SigProfilerSuite/SigProfilerMatrixGenerator/blob/v1.6.0/SigProfilerMatrixGenerator/scripts/MutationMatrixGenerator.py",
+      "classifierSha256": "1c33d9e0a6f3c7d7f1b3b55b643b648b39210ecde8848f1305991c7690d5135c",
+      "fixtureUrl": "https://raw.githubusercontent.com/SigProfilerSuite/SigProfilerMatrixGenerator/v1.6.0/tests/data/koh_indels_oracle.tsv",
+      "fixtureBytes": 28716,
+      "fixtureSha256": "043f0495463dc691e6a8ab5537998c41b8ded982b1f579a6affce156a25efdc8",
+      "acquiredAt": "2026-12-19",
+      "fixtureScope": "Synthetic alleles and sequence only. The upstream ID89/ID476 labels do not establish ID83 truth. No redistribution.",
+      "oracle": "Compared normalized events against catalogue_generator_INDEL_single with limited_indel=True. 2554 matched across 83 labels, five complex inputs excluded."
+    }
   }
 }

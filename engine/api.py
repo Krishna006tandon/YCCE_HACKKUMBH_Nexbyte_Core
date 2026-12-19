@@ -16,6 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from engine.indels import is_candidate
 from engine.ingest import MAX_INPUT_BYTES, InputValidationError, parse_input
 from engine.pathways import GENE_INFO_FILENAME, REACTOME_FILENAME, analyze as analyze_pathways
 from engine.signatures import REFERENCE_FILENAME, analyze as analyze_signatures
@@ -161,10 +162,10 @@ def analyze_bytes(
     snv_count = sum(
         isinstance(variant.get("ref"), str)
         and isinstance(variant.get("alt"), str)
-        and len(variant["ref"]) == len(variant["alt"]) == 1
+        and variant["ref"] in {"A", "C", "G", "T"} and variant["alt"] in {"A", "C", "G", "T"}
         for variant in variants
     )
-    indel_count = len(variants) - snv_count
+    indel_count = sum(is_candidate(v) for v in variants)
     return {
         "schemaVersion": "1.0",
         "runId": run_id,
@@ -268,6 +269,42 @@ async def analyze_endpoint(
         return _error_response(400, str(error), run_id)
     response["runId"] = run_id
     return response
+
+
+_AGGREGATES = Path(__file__).resolve().parents[1] / "eval" / "aggregates"
+# Only the reviewed M07 files may be served. Windows checkouts can use CRLF.
+_AGGREGATE_SHA = {
+    "lift": "7ef7a7c78f72131db7f2acee08988cff846dfcbef2218217b174940bcd3e6c4a",
+    "stress": "8f7168c2e873bec199c3c10228c5d0fea080295549a8909a3ab1c1610aa72de7",
+    "unseen": "ab3c8436d57e026f7b3f70746298c71d544d2bf6170ec688ab70ec8263a82be0",
+}
+
+
+@app.get("/api/evaluation")
+def evaluation():
+    """Read-only aggregate research benchmarks, independent of uploads and private data."""
+    artifacts = {}
+    try:
+        for name, expected in _AGGREGATE_SHA.items():
+            raw = (_AGGREGATES / (name + ".json")).read_bytes().replace(b"\r\n", b"\n")
+            if hashlib.sha256(raw).hexdigest() != expected:
+                raise ValueError("Unreviewed aggregate")
+            artifacts[name] = json.loads(raw)
+    except (OSError, ValueError):
+        return JSONResponse(status_code=503, content={
+            "status": "unavailable",
+            "limitations": ["Restore the three reviewed M07 files under eval/aggregates."],
+        })
+    return {
+        "status": "computed",
+        "sourceCommit": "35f695ff3f87341d559ce6eafca5a2de03ed15e3",
+        "limitations": [
+            "Research only. Additional patients are from the same TCGA BRCA study.",
+            "The original holdout is exploratory. Endpoint and comparator approval remain unconfirmed.",
+            "Stress and unseen results measure synthetic mixtures only.",
+        ],
+        **artifacts,
+    }
 
 
 @app.get("/health")

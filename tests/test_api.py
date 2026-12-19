@@ -1,4 +1,6 @@
 import hashlib
+import os
+from unittest.mock import patch
 import tempfile
 import unittest
 from pathlib import Path
@@ -7,6 +9,8 @@ from engine.api import analyze_bytes
 from engine.ingest import InputValidationError
 
 
+# These isolated API fixtures intentionally use non-genomic miniature coordinates.
+@patch.dict(os.environ, {"MED03_HG19_2BIT": ""})
 class AnalysisServiceTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
