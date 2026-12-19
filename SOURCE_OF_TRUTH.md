@@ -11,6 +11,12 @@ Build an offline-capable research decision board accepting unseen somatic MAF/VC
 - 15: reproducible ingestion and validation scripts; 10: interactive tree/fishplot and oncology UX.
 Mandatory public source, runnable app, one-page root EVAL_REPORT.md, tagged frozen revision. No blind input leakage, sample lookups or canned stage outputs. Do not claim pass from saved scores. Confirm deadline with mentor: handbook 09:00, historical team tentative 08:30; target 08:00 IST if feasible. No changes after judged freeze.
 
+## M08 demo and supported indels
+
+[Demo settings and integration](eval/M08.md) apply to the science-complete branch. The M07 metrics and limitations below remain unchanged. M08 adds an optional pinned ID83 matrix and verified hg19 classifier for supported simple GRCh37 events. Earlier ID83 unavailability statements describe earlier revisions. The 600-SNP synthetic exome composite contains no indels and correctly yields unavailable ID83. Its reads, copy numbers and growth assumptions are simulated. No new clinical or independent cohort validation is claimed.
+
+GET `/api/evaluation` exposes only the reviewed M07 aggregates. The CLI and in-process multipart scenario returned identical result modules on the M08 demo. Dashboard presentation is owned separately. No server or frontend changes were required to verify the API.
+
 ## M07 scientific handoff · 19 December 2026
 
 This science sprint covers the evaluation work formerly listed as M08. The M07 evidence/dashboard register entry retains its historical numbering. [Evaluation report](EVAL_REPORT.md), [replay and integration](eval/M07.md) and [sanitized aggregates](eval/aggregates/) supersede the audit snapshot for current scientific results. Evaluated code `8ffb22a`, comparison locked at `aece0e1`. Aryan owns integration and freeze.
