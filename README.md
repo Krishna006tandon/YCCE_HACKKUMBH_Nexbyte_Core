@@ -51,6 +51,20 @@ npm start
 
 Open `http://localhost:3000`. If the engine is unavailable, local inspection remains usable and analysis errors are shown; no fallback or precomputed result is substituted.
 
+### M05R redesigned preview on port 3001
+
+The redesign is a separate React development server and does not replace the verified port-3000 dashboard. Keep the loopback API running on `127.0.0.1:8000`, then start the preview from a second PowerShell terminal at the repository root:
+
+```powershell
+Set-Location frontend
+$env:HOST = '127.0.0.1'
+$env:PORT = '3001'
+$env:REACT_APP_DEMO_INPUT_DIR = 'C:\path\to\M06_Stage_Demo_Inputs_20261219'
+npm start
+```
+
+Open `http://localhost:3001`. Set `REACT_APP_DEMO_INPUT_DIR` to the local fixture directory before startup so the in-app **Demo guide** displays the full paths; if unset, it displays the fixture folder name. The development-only proxy in `frontend/src/setupProxy.js` forwards `/api` and `/health` to the local engine; it does not persist or upload files to a remote service. The guide lists verified M06 fixtures and settings, not precomputed results. The **Report** view exports only the current matched engine response, its source versions, evidence links, and returned limitations; print-to-PDF uses the rendered React report.
+
 ### CLI
 
 ```powershell
