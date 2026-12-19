@@ -8,6 +8,13 @@ from eval.recovery_signatures import _evaluate
 
 
 class EvaluationTests(unittest.TestCase):
+    def test_unseen_challenge_has_distinct_seeds_and_components(self):
+        from eval.recovery_signatures import SIGNATURE_GROUPS, DEV_SEED, EVAL_SEED
+        from eval.recovery_stress import GROUPS, UNSEEN, DEV, FINAL, UNSEEN_SEED
+        used = set().union(*GROUPS, *SIGNATURE_GROUPS)
+        self.assertTrue(used.isdisjoint(set().union(*UNSEEN)))
+        self.assertEqual(len({DEV_SEED, EVAL_SEED, DEV, FINAL, UNSEEN_SEED}), 5)
+
     def test_partial_fits_contribute_metrics_and_remain_visible(self):
         sample = {
             "sampleId": "eval-partial",

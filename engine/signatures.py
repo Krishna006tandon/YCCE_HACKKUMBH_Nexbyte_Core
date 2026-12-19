@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import re
 import os
 from pathlib import Path
 from typing import Any
@@ -67,7 +68,9 @@ def _load_reference(data_dir: Path) -> tuple[list[str], list[str], np.ndarray]:
     matrix = np.asarray(values, dtype=float)
     if len(contexts) != 96 or matrix.shape != (96, len(header) - 1):
         raise SignatureReferenceError("Expected 96 SBS channels and a rectangular signature matrix")
-    if any("[" not in channel or "]" not in channel for channel in contexts):
+    if len(set(header[1:])) != len(header) - 1 or any(not x.strip() for x in header[1:]):
+        raise SignatureReferenceError("Signature names must be unique and nonempty")
+    if any(not re.fullmatch(r"[ACGT]\[(C>[AGT]|T>[ACG])\][ACGT]", channel) for channel in contexts):
         raise SignatureReferenceError("Signature reference contains invalid SBS channel labels")
     if not np.isfinite(matrix).all() or (matrix < 0).any():
         raise SignatureReferenceError("Signature reference contains non-finite or negative values")
@@ -129,6 +132,25 @@ def _select_and_fit(
     if not selected:
         raise SignatureReferenceError("No signature model could be fitted")
     return selected, activities, reconstructed
+
+
+def _multinomial(matrix, counts, shrinkage, cap):
+    """EM with a fixed per-component count subtraction after warm-up."""
+    probabilities = matrix / matrix.sum(axis=0)
+    weights = np.full(matrix.shape[1], 1 / matrix.shape[1])
+    for step in range(300):
+        expected = weights * (probabilities.T @ (counts / np.maximum(probabilities @ weights, 1e-15)))
+        updated = np.maximum(expected - (shrinkage if step >= 40 else 0), 0)
+        if not updated.any():
+            updated = expected
+        if step == 199 and cap < len(weights):
+            updated[np.argsort(updated)[:-cap]] = 0
+        if not updated.any():
+            return [], np.zeros(0), np.zeros_like(counts)
+        weights = updated / updated.sum()
+    selected = np.flatnonzero(weights > 1e-8).tolist()
+    activities = weights[selected] * counts.sum()
+    return selected, activities, probabilities[:, selected] @ activities
 
 
 def _unavailable(limitations: list[str]) -> dict[str, Any]:
@@ -193,7 +215,13 @@ def fit_counts(
     if not np.isfinite(penalty) or penalty < 0 or max_signatures < 1:
         return _unavailable(["Model selection configuration is invalid"])
 
-    selected, activities, reconstructed = _select_and_fit(reference, counts, penalty, max_signatures)
+    method = config.get("signatureSolver", "nnls")
+    if method not in ("nnls", "em"):
+        return _unavailable(["Unsupported signature solver"])
+    solver = _multinomial if method == "em" else _select_and_fit
+    selected, activities, reconstructed = solver(reference, counts, penalty, max_signatures)
+    if counts.sum() < 100:
+        limitations.append("Fewer than 100 SBS events, signature fractions may be unstable")
     activity_total = float(activities.sum())
     if activity_total <= 0 or not np.isfinite(activity_total):
         return _unavailable(["Signature refitting returned no finite non-negative activities"])
@@ -217,11 +245,12 @@ def fit_counts(
     if len(selected) == max_signatures and max_signatures < len(signatures):
         status = "partial"
         limitations.append(
-            f"Forward selection reached the configured {max_signatures}-signature cap; additional signatures may be underfit"
+            f"Selection reached the configured {max_signatures}-signature cap; additional signatures may be underfit"
         )
     return {
         "status": status,
-        "method": "non-negative least squares with forward BIC model selection",
+        "method": ("penalized multinomial EM" if method == "em"
+                   else "non-negative least squares with forward BIC model selection"),
         "sourceVersion": SOURCE_VERSION,
         "limitations": limitations,
         "sbs96": [
@@ -244,94 +273,18 @@ def fit_counts(
 
 def analyze(variants: list[dict[str, Any]], config: dict[str, Any]) -> dict[str, Any]:
     """Fit COSMIC v3.4 GRCh37 exome SBS96 signatures to parsed variants."""
-    build = config.get("genomeBuild")
-    territory = config.get("territory")
-    if build != "GRCh37":
-        return _unavailable(["COSMIC reference is GRCh37; an explicit matching genome build is required"])
-    if territory != "exome":
-        return _unavailable(["COSMIC reference is exome-specific; explicitly select territory='exome'"])
-    data_dir = Path(config.get("dataDir") or os.environ.get("MED03_DATA_DIR", ".")).expanduser()
-    try:
-        channels, signatures, reference = _load_reference(data_dir)
-    except SignatureReferenceError as error:
-        return _unavailable([str(error)])
-
-    channel_index = {channel: index for index, channel in enumerate(channels)}
-    counts = np.zeros(96, dtype=float)
-    snv_count = 0
-    contextual_count = 0
+    from collections import Counter
+    counts = Counter()
+    snvs = 0
     for variant in variants:
-        ref = variant.get("ref")
-        alt = variant.get("alt")
-        if isinstance(ref, str) and isinstance(alt, str) and len(ref) == len(alt) == 1:
-            snv_count += 1
+        ref, alt = variant.get("ref"), variant.get("alt")
+        if isinstance(ref, str) and isinstance(alt, str) and len(ref) == len(alt) == 1 and ref in "ACGT" and alt in "ACGT":
+            snvs += 1
         channel = _channel_for_variant(variant)
-        if channel is None or channel not in channel_index:
-            continue
-        counts[channel_index[channel]] += 1
-        contextual_count += 1
-    if contextual_count == 0:
-        return _unavailable(["No validated SBS96 context is available for this sample"])
-    if not counts.any():
-        return _unavailable(["No SBS96 mutations were available for refitting"])
-
-    try:
-        penalty = float(config.get("modelSelectionPenalty", 1.0))
-        max_signatures = int(config.get("maxSignatures", 10))
-    except (TypeError, ValueError):
-        return _unavailable(["Model selection configuration is invalid"])
-    if not np.isfinite(penalty) or penalty < 0 or max_signatures < 1:
-        return _unavailable(["Model selection configuration is invalid"])
-    selected, activities, reconstructed = _select_and_fit(
-        reference, counts, penalty, max_signatures
-    )
-    activity_total = float(activities.sum())
-    if activity_total <= 0 or not np.isfinite(activity_total):
-        return _unavailable(["Signature refitting returned no finite non-negative activities"])
-    observed_norm = float(np.linalg.norm(counts))
-    reconstructed_norm = float(np.linalg.norm(reconstructed))
-    cosine = (
-        float(np.dot(counts, reconstructed) / (observed_norm * reconstructed_norm))
-        if observed_norm > 0 and reconstructed_norm > 0
-        else None
-    )
-    weights = [
-        {
-            "signature": signatures[index],
-            "fraction": float(activity / activity_total),
-            "estimatedCount": float(activity),
-        }
-        for index, activity in zip(selected, activities)
-        if activity > 0
-    ]
-    limitations: list[str] = []
-    status = "computed"
-    if contextual_count < snv_count:
-        status = "partial"
-        limitations.append(
-            f"SBS96 fit used {contextual_count} of {snv_count} SNVs with validated context"
-        )
-    max_signatures = int(config.get("maxSignatures", 10))
-    if len(selected) == max_signatures and max_signatures < len(signatures):
-        status = "partial"
-        limitations.append(
-            f"Forward selection reached the configured {max_signatures}-signature cap; additional signatures may be underfit"
-        )
-    return {
-        "status": status,
-        "method": "non-negative least squares with forward BIC model selection",
-        "sourceVersion": SOURCE_VERSION,
-        "limitations": limitations,
-        "sbs96": [
-            {"channel": channel, "count": int(counts[index])}
-            for index, channel in enumerate(channels)
-        ],
-        "weights": weights,
-        "reconstructionCosine": cosine,
-        "indels": {
-            "status": "unavailable",
-            "counts": [],
-            "weights": [],
-            "limitations": ["No compatible COSMIC ID83 reference and classifier are installed"],
-        },
-    }
+        if channel:
+            counts[channel] += 1
+    result = fit_counts(counts, config)
+    if result["status"] != "unavailable" and sum(counts.values()) < snvs:
+        result["status"] = "partial"
+        result["limitations"].append(f"SBS96 fit used {sum(counts.values())} of {snvs} SNVs with validated context")
+    return result

@@ -3,3 +3,4 @@ numpy==2.4.6
 python-multipart==0.0.37
 scipy==1.17.1
 uvicorn==0.58.0
+twobitreader==4.0.2

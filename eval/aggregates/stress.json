@@ -1,0 +1,210 @@
+{
+  "developmentSeed": 7120251,
+  "finalSeed": 7120252,
+  "developmentDigest": "8230c4343d6b98decf775180851bdbf7855725a21af29fc50ec00035f02ca481",
+  "development": {
+    "nnls-4.0": {
+      "weight": {
+        "count": 72,
+        "mean": 0.8987878648638881,
+        "median": 0.9924561431757437,
+        "minimum": 0.0,
+        "atLeast090": 57,
+        "percentAtLeast090": 79.16666666666667
+      },
+      "meanReconstruction": 0.9342379772192836,
+      "meanTotalVariation": 0.1825040960273665
+    },
+    "nnls-1.0": {
+      "weight": {
+        "count": 72,
+        "mean": 0.9076640641258835,
+        "median": 0.9831296538946372,
+        "minimum": 0.0,
+        "atLeast090": 54,
+        "percentAtLeast090": 75.0
+      },
+      "meanReconstruction": 0.9487494363916232,
+      "meanTotalVariation": 0.21074129743279807
+    },
+    "em-0.0": {
+      "weight": {
+        "count": 72,
+        "mean": 0.8413482752140248,
+        "median": 0.9917340795917882,
+        "minimum": 0.0,
+        "atLeast090": 54,
+        "percentAtLeast090": 75.0
+      },
+      "meanReconstruction": 0.9507556676935904,
+      "meanTotalVariation": 0.2769960359852628
+    },
+    "em-0.5": {
+      "weight": {
+        "count": 72,
+        "mean": 0.8681053720159108,
+        "median": 0.9935067592025539,
+        "minimum": 0.0,
+        "atLeast090": 59,
+        "percentAtLeast090": 81.94444444444444
+      },
+      "meanReconstruction": 0.9445682938907471,
+      "meanTotalVariation": 0.21644003026851058
+    },
+    "em-1.5": {
+      "weight": {
+        "count": 72,
+        "mean": 0.8704630978306478,
+        "median": 0.9967086675014551,
+        "minimum": 0.0,
+        "atLeast090": 58,
+        "percentAtLeast090": 80.55555555555556
+      },
+      "meanReconstruction": 0.9304031173539364,
+      "meanTotalVariation": 0.1867622474072781
+    }
+  },
+  "selected": [
+    "nnls",
+    1.0
+  ],
+  "selection": "Max development mean weight cosine, first candidate breaks ties",
+  "finalDigest": "9a08f7c24d5ba3a37ea03466698669e1d23ebb305ac266141b3130e9931aeb5f",
+  "syntheticOnly": true,
+  "overall": {
+    "weight": {
+      "count": 72,
+      "mean": 0.929048164240959,
+      "median": 0.9855004511137219,
+      "minimum": 0.3439581546280569,
+      "atLeast090": 54,
+      "percentAtLeast090": 75.0
+    },
+    "meanReconstruction": 0.950096030952917,
+    "meanTotalVariation": 0.19840867789851938
+  },
+  "byBurden": {
+    "50": {
+      "weight": {
+        "count": 18,
+        "mean": 0.7945095869675036,
+        "median": 0.8369053536789675,
+        "minimum": 0.3439581546280569,
+        "atLeast090": 3,
+        "percentAtLeast090": 16.666666666666668
+      },
+      "meanReconstruction": 0.8728833833777115,
+      "meanTotalVariation": 0.4159966470011877
+    },
+    "150": {
+      "weight": {
+        "count": 18,
+        "mean": 0.9355345176709249,
+        "median": 0.9595469689429583,
+        "minimum": 0.6829545060131889,
+        "atLeast090": 15,
+        "percentAtLeast090": 83.33333333333333
+      },
+      "meanReconstruction": 0.9443302519707643,
+      "meanTotalVariation": 0.22647514744481662
+    },
+    "750": {
+      "weight": {
+        "count": 18,
+        "mean": 0.9879261633191272,
+        "median": 0.9943478793624138,
+        "minimum": 0.9060647203833726,
+        "atLeast090": 18,
+        "percentAtLeast090": 100.0
+      },
+      "meanReconstruction": 0.9851535742949219,
+      "meanTotalVariation": 0.10289870806546007
+    },
+    "5000": {
+      "weight": {
+        "count": 18,
+        "mean": 0.998222389006281,
+        "median": 0.9990605691370373,
+        "minimum": 0.9932534941767266,
+        "atLeast090": 18,
+        "percentAtLeast090": 100.0
+      },
+      "meanReconstruction": 0.9980169141682692,
+      "meanTotalVariation": 0.048264209082613224
+    }
+  },
+  "byGroup": {
+    "SBS15+SBS26+SBS44": {
+      "weight": {
+        "count": 12,
+        "mean": 0.9587765224208074,
+        "median": 0.9910479589440697,
+        "minimum": 0.784859665531851,
+        "atLeast090": 10,
+        "percentAtLeast090": 83.33333333333333
+      },
+      "meanReconstruction": 0.9647835179382015,
+      "meanTotalVariation": 0.13463111745300363
+    },
+    "SBS2+SBS13+SBS1": {
+      "weight": {
+        "count": 12,
+        "mean": 0.9802291787218884,
+        "median": 0.992706324153271,
+        "minimum": 0.8962326847485584,
+        "atLeast090": 11,
+        "percentAtLeast090": 91.66666666666667
+      },
+      "meanReconstruction": 0.9864437684540963,
+      "meanTotalVariation": 0.09754960736258146
+    },
+    "SBS3+SBS5": {
+      "weight": {
+        "count": 12,
+        "mean": 0.8993894064273943,
+        "median": 0.9810202048259333,
+        "minimum": 0.6101127534087026,
+        "atLeast090": 7,
+        "percentAtLeast090": 58.333333333333336
+      },
+      "meanReconstruction": 0.8885606858686028,
+      "meanTotalVariation": 0.2466339778043126
+    },
+    "SBS30+SBS8": {
+      "weight": {
+        "count": 12,
+        "mean": 0.9357261952118087,
+        "median": 0.9807902121071792,
+        "minimum": 0.734582294640669,
+        "atLeast090": 9,
+        "percentAtLeast090": 75.0
+      },
+      "meanReconstruction": 0.9417951744844469,
+      "meanTotalVariation": 0.22724007777070154
+    },
+    "SBS5+SBS40a": {
+      "weight": {
+        "count": 12,
+        "mean": 0.8822108589051171,
+        "median": 0.9813524676792897,
+        "minimum": 0.3439581546280569,
+        "atLeast090": 8,
+        "percentAtLeast090": 66.66666666666667
+      },
+      "meanReconstruction": 0.9235454102080772,
+      "meanTotalVariation": 0.27485333247725335
+    },
+    "SBS6+SBS1": {
+      "weight": {
+        "count": 12,
+        "mean": 0.9179568237587388,
+        "median": 0.931030944401261,
+        "minimum": 0.6221691531363828,
+        "atLeast090": 9,
+        "percentAtLeast090": 75.0
+      },
+      "meanReconstruction": 0.995447628764075,
+      "meanTotalVariation": 0.20954395452326388
+    }
+  }
+}

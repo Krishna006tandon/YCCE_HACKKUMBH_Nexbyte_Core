@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import csv
+import hashlib
+from functools import lru_cache
 import io
 import os
 import re
@@ -126,7 +128,44 @@ class _IndexedFasta:
             raise InputValidationError("Reference FASTA contains non-ASCII sequence") from None
 
 
-def _reference_for_build(build: str | None, data_dir: Path) -> _IndexedFasta | None:
+HG19_SHA256 = "28d6940801379bf32420e38eb511a3040563df8111fcf256f0f2bcdae2e04a56"
+
+
+@lru_cache(maxsize=2)
+def _verified_digest(path: Path, size: int, modified_ns: int, inode: int) -> str:
+    # Cache verification only. Each request needs an independent seekable handle.
+    with path.open("rb") as source:
+        return hashlib.file_digest(source, "sha256").hexdigest()
+
+
+class Hg19:
+    """Pinned UCSC two-bit reader with 1-based inclusive coordinates."""
+
+    def __init__(self, path: Path):
+        path = path.resolve()
+        stat = path.stat()
+        if _verified_digest(path, stat.st_size, stat.st_mtime_ns, stat.st_ino) != HG19_SHA256:
+            raise InputValidationError("hg19.2bit SHA-256 mismatch")
+        from twobitreader import TwoBitFile
+        self.genome = TwoBitFile(str(path))
+
+    def sequence(self, chromosome: str, start: int, end: int) -> str:
+        chrom = _chromosome(chromosome).upper()
+        if not re.fullmatch(r"[1-9]|1[0-9]|2[0-2]|X|Y", chrom):
+            raise InputValidationError("Unsupported hg19 chromosome")
+        contig = self.genome["chr" + chrom]
+        if not 1 <= start <= end <= len(contig):
+            raise InputValidationError("Outside hg19 chromosome")
+        bases = str(contig[start - 1:end]).upper()
+        if len(bases) != end - start + 1 or not set(bases) <= _BASES:
+            raise InputValidationError("Ambiguous hg19 sequence")
+        return bases
+
+    def close(self):
+        self.genome.close()
+
+
+def _reference_for_build(build: str | None, data_dir: Path) -> _IndexedFasta | Hg19 | None:
     if build is None:
         return None
     candidates = {
@@ -137,6 +176,10 @@ def _reference_for_build(build: str | None, data_dir: Path) -> _IndexedFasta | N
         path = data_dir / candidate
         if path.exists() or Path(f"{path}.fai").exists():
             return _IndexedFasta(path)
+    if build == "GRCh37":
+        path = Path(os.environ.get("MED03_HG19_2BIT") or data_dir / "hg19.2bit")
+        if path.is_file():
+            return Hg19(path)
     return None
 
 
@@ -222,7 +265,7 @@ def _parse_maf(
     text: str,
     sample_id: str | None,
     build: str | None,
-    reference: _IndexedFasta | None,
+    reference: _IndexedFasta | Hg19 | None,
     warnings: list[str],
 ) -> tuple[str, str | None, list[dict[str, Any]], dict[str, int]]:
     reader = csv.reader(io.StringIO(text), delimiter="\t")
@@ -331,16 +374,19 @@ def _parse_maf(
             context = _context_from_sequence(context_value, ref) if len(ref) == 1 and len(alt) == 1 else None
             if context_value and context is None:
                 _unique_warning(warnings, f"MAF context failed base/length validation at line {line_number}")
-            if context is None and reference is not None and len(ref) == len(alt) == 1:
+            if reference is not None and len(ref) == len(alt) == 1:
                 try:
                     sequence = reference.sequence(chrom, pos - 1, pos + 1)
                     if sequence[1] != ref:
                         skipped += 1
                         _unique_warning(warnings, f"Reference allele mismatch; skipped MAF record at {chrom}:{pos}")
                         continue
+                    if context and context != sequence:
+                        _unique_warning(warnings, "MAF annotation disagrees with reference, using reference")
                     context = sequence
+                    variant["contextSource"] = "reference"
                 except InputValidationError as error:
-                    _unique_warning(warnings, f"Reference context unavailable at {chrom}:{pos}: {error}")
+                    _unique_warning(warnings, f"Reference context unavailable on {chrom} ({error})")
             variant["context"] = context
             if context is not None:
                 contextualized += 1
@@ -367,7 +413,7 @@ def _parse_vcf(
     text: str,
     sample_id: str | None,
     build: str | None,
-    reference: _IndexedFasta | None,
+    reference: _IndexedFasta | Hg19 | None,
     warnings: list[str],
 ) -> tuple[str, str | None, list[dict[str, Any]], dict[str, int]]:
     header_samples: list[str] = []
@@ -379,7 +425,10 @@ def _parse_vcf(
             match = re.search(r"(?:GRCh)?(37|38)|hg(19|38)", token, re.IGNORECASE)
             if match:
                 build_token = match.group(0)
-                vcf_reference_build = _normalize_build(build_token)
+                declared = _normalize_build(build_token)
+                if vcf_reference_build and declared != vcf_reference_build:
+                    raise InputValidationError("VCF contains conflicting reference builds")
+                vcf_reference_build = declared
         if line.startswith("#CHROM"):
             columns = line.split("\t")
             if len(columns) < 8:
@@ -516,13 +565,15 @@ def _parse_vcf(
                 try:
                     sequence = reference.sequence(chrom, pos - 1, pos + 1)
                 except InputValidationError as error:
-                    _unique_warning(warnings, f"Reference context unavailable at {chrom}:{pos}: {error}")
+                    _unique_warning(warnings, f"Reference context unavailable on {chrom} ({error})")
                     sequence = None
                 if sequence is not None and sequence[1] != ref:
                     skipped += 1
                     _unique_warning(warnings, f"Reference allele mismatch; skipped VCF record at {chrom}:{pos}")
                     continue
                 variant["context"] = sequence
+                if sequence is not None:
+                    variant["contextSource"] = "reference"
                 contextualized += sequence is not None
             if len(ref) == len(alt) == 1 and variant["context"] is None:
                 context_value = info_values.get("CTX") or info_values.get("CONTEXT")
@@ -578,27 +629,39 @@ def parse_input(
     warnings: list[str] = []
     reference_dir = Path(data_dir or os.environ.get("MED03_DATA_DIR", ".")).expanduser()
     reference_build = normalized_build or _infer_build(text, suffix)
-    reference = _reference_for_build(reference_build, reference_dir)
-    if suffix == ".maf":
-        selected_sample, resolved_build, variants, qc = _parse_maf(
-            text, sample_id, normalized_build, reference, warnings
-        )
-        if resolved_build and reference is None and not any(variant["context"] for variant in variants):
-            _unique_warning(warnings, f"No indexed {resolved_build} reference is available for context extraction")
-        input_format = "maf"
-    else:
-        selected_sample, resolved_build, variants, qc = _parse_vcf(
-            text, sample_id, normalized_build, reference, warnings
-        )
-        if resolved_build and reference is None and not any(variant["context"] for variant in variants):
-            _unique_warning(warnings, f"No indexed {resolved_build} reference is available for context extraction")
-        input_format = "vcf"
+    try:
+        reference = _reference_for_build(reference_build, reference_dir)
+    except (ImportError, OSError, InputValidationError) as error:
+        reference = None
+        _unique_warning(warnings, f"Local reference unavailable ({type(error).__name__}), check index, digest and reader")
+    try:
+        if suffix == ".maf":
+            selected_sample, resolved_build, variants, qc = _parse_maf(
+                text, sample_id, normalized_build, reference, warnings
+            )
+            if resolved_build and reference is None and not any(variant["context"] for variant in variants):
+                _unique_warning(warnings, f"No indexed {resolved_build} reference is available for context extraction")
+            input_format = "maf"
+        else:
+            selected_sample, resolved_build, variants, qc = _parse_vcf(
+                text, sample_id, normalized_build, reference, warnings
+            )
+            if resolved_build and reference is None and not any(variant["context"] for variant in variants):
+                _unique_warning(warnings, f"No indexed {resolved_build} reference is available for context extraction")
+            input_format = "vcf"
+    finally:
+        if isinstance(reference, Hg19):
+            reference.close()
+    annotated = sum(1 for v in variants if v["context"] and v.get("contextSource") != "reference")
+    if annotated:
+        _unique_warning(warnings, f"{annotated} annotation-only contexts checked against input REF but not local sequence")
     return {
         "sampleId": selected_sample,
         "genomeBuild": resolved_build,
         "variants": variants,
         "qc": {
             "format": input_format,
+            "annotationOnly": annotated,
             **qc,
             "warnings": warnings,
         },

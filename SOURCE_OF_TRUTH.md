@@ -11,7 +11,16 @@ Build an offline-capable research decision board accepting unseen somatic MAF/VC
 - 15: reproducible ingestion and validation scripts; 10: interactive tree/fishplot and oncology UX.
 Mandatory public source, runnable app, one-page root EVAL_REPORT.md, tagged frozen revision. No blind input leakage, sample lookups or canned stage outputs. Do not claim pass from saved scores. Confirm deadline with mentor: handbook 09:00, historical team tentative 08:30; target 08:00 IST if feasible. No changes after judged freeze.
 
-## 2. Audit snapshot
+## M07 scientific handoff · 19 December 2026
+
+This science sprint covers the evaluation work formerly listed as M08. The M07 evidence/dashboard register entry retains its historical numbering. [Evaluation report](EVAL_REPORT.md), [replay and integration](eval/M07.md) and [sanitized aggregates](eval/aggregates/) supersede the audit snapshot for current scientific results. Evaluated code `8ffb22a`, comparison locked at `aece0e1`. Aryan owns integration and freeze.
+
+- The public BRCA mutation profile declares hg19 whole-exome sequencing. M07 rebuilt 69,214 SBS calls across the original and additional caches from actual alleles and matching hg19 flanks. The undocumented stored matrix remains excluded. Cache content hashes, acquisition details and profile metadata are in DATA_MANIFEST.json.
+- The patient-disjoint additional set (538 ductal, 108 lobular) gave 0.68911 AUROC for ten genes, 0.56371 signatures, 0.79759 Reactome and 0.79340 combined (+0.10430). Reactome alone was strongest. The original 50 remain exploratory, with rebuilt combined AUROC 0.78000 versus 0.75625. The earlier signature-plus-pathway matrix result of 0.66000 remains historical. No external validation or organizer approval of endpoint, comparator or aggregation rule is established.
+- Original synthetic replay mean 0.99028 (23/24 ≥0.90). Independent indexed stress test 0.92905 (54/72), separate unseen-component challenge 0.96553 (34/36). Only 3/18 stress mixtures at 50 events reached 0.90. No patient-level weight truth.
+- Use MED03_HG19_2BIT for the local hg19.2bit path alongside MED03_DATA_DIR. GRCh37/exome MAF and VCF without annotations recovered 600/600 contexts each in process. Missing contexts return unavailable. Sparse and annotation-only API fits are partial. No M06 server or frontend changes. Dashboard metrics remain historical until coordinated separately.
+
+## 2. Historical audit snapshot
 Remote main 15d122a91525fc6ca2e6885a92a6a044bc9d8032, feat/model-verification 7b50cbc09fde7dc63d0c7b0d9bc4562f1fbc1c9c (1 unique additive verification commit, 8 commits behind main). Repo API says push=true, branch creation returned 403; no remote mutation occurred.
 Remote python-service_backend/main.py uses exact_sample_match or SBS6 live cosine, fixed clone roles/trajectory values, imputed VAF when absent, filename-derived tissue, and model-specific resistance. Not an acceptable stage solver. Remote pathway panel is pending. Stored cisplatin RF R2 0.197, Spearman 0.365; neither establishes mandatory lift. Model bundle provenance/training scripts and baseline absent; do not deserialize untrusted pickle or invoke legacy service.
 Remote tree tracks backend/.env. Owner must rotate/revoke potentially exposed credentials, review access and coordinate historical remediation. Remove tracked environment file in recovery branch; never read, share, or log values. Do not rewrite main history.
@@ -30,12 +39,12 @@ A owns engine/api.py, engine/ingest.py, engine/signatures.py, engine/pathways.py
 | M00 | safe branch & local recovery | Aryan | recovery/product isolated at the verified recovery baseline; no main changes | product commit and clean staged review recorded at integration |
 | M01 | MAF/VCF parser / sample / context / VAF | A | implemented; parser and engine tests pass | selected-sample ingestion, context handling and real read-count/VAF tests |
 | M02 | live upload + API response + stale guard | A/B | synthetic MAF browser-to-loopback API path verified; stale-response guard implemented but race not separately exercised | original bytes, run ID, selected sample and SHA-256 checked before rendering |
-| M03 | SBS96, indel supported where reference available | A | synthetic held-out SBS96 benchmark verified on engine revision `6b19efb`; ID83 unavailable | fresh synthetic VCF pipeline and distinct development/evaluation seeds; no patient metric |
+| M03 | SBS96 and indels | A | verified indexed context and annotation paths, ID83 unavailable | original replay, independent stress test and unseen synthetic components reported separately |
 | M04 | network & pathway aggregation | A | Reactome pathway scores computed in browser and CLI smoke inputs; no STRING claim | pinned local Reactome mapping and input-dependent results |
 | M05 | candidate clone clusters/tree | B | VAF-proxy clusters shown in browser; sidecar/purity VCF path emits CCF in CLI smoke | uncertainty intervals, explicit ancestry hypothesis, copy-number-adjusted CCF tests |
 | M06 | bounded scenario and fishplot | B | user-factor scenario normalized in browser and CLI; interactive fishplot verified | explicit hypothetical factors, normalized relative fractions, arbitrary steps |
 | M07 | evidence and dashboard | B | exact CIViC match/abstention tests and synthetic join verified; no patient evidence | exact variant+disease records and research-only presentation |
-| M08 | evaluation vs baseline | A | exploratory feature-table benchmark only; matrix provenance and organizer endpoint approval unresolved; combined lift is negative | fixed split, ablations, joins, REF validation, negative AUROCs and limitations recorded in EVAL_REPORT.md |
+| M08 | evaluation vs baseline | A | M07 science branch measured positive same-study lift on 646 additional patients | frozen comparison, split hashes, ablations, uncertainty and historical negative result in EVAL_REPORT.md |
 | M09 | offline install/run/QA | Aryan/Codex | clean npm install/build and separate browser MAF + CLI VCF smoke paths verified; packaged offline workflow not independently tested | reproducible local startup documented; sample files and outputs kept outside Git |
 | M10 | pitch + report | Aryan/Codex | evaluation report updated with measured results and actual smoke checks; freeze not declared | report distinguishes synthetic metrics from unavailable cohort results |
 Update as actual commits/tests arrive. Do not mark done from code existence.

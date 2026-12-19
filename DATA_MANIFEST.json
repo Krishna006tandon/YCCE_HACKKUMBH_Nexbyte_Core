@@ -1,5 +1,5 @@
 {
-  "manifestVersion": "1.0",
+  "manifestVersion": "1.1",
   "dataDirectoryEnvironmentVariable": "MED03_DATA_DIR",
   "rawAndDerivedDataPolicy": "Keep all reference and cohort files outside Git worktrees. Do not copy patient-level inputs or evaluation samples into the repository.",
   "sources": [
@@ -118,9 +118,9 @@
           }
         ],
         "histologyLabels": "250 concordant samples: 199 ductal and 51 lobular, cross-checked from sample detailed histology and patient ICD-O-3 codes.",
-        "evaluationKind": "Exploratory feature-table evaluation only; matrix build, territory and generation provenance remain unverified."
+        "evaluationKind": "Original historical exploratory feature-table analysis. M07 reuses source records and excludes matrix counts."
       },
-      "blocker": "The stored matrix has exact cohort sample IDs but unverified generation/build/territory provenance and 0/275 per-sample totals matching the public GRCh37 SNP rows. The endpoint is not confirmed organizer-approved and the exploratory held-out combined model does not improve over the baseline.",
+      "blocker": "Stored matrix provenance remains unresolved. M07 uses independent reconstruction. Endpoint and comparator approval remain unconfirmed.",
       "license": "TCGA data are subject to the Broad Institute GDAC TCGA Analysis Pipeline License; verify terms before redistribution."
     },
     {
@@ -176,5 +176,91 @@
       "validation": "File size and SHA-256 verified; 2bit parser opened the assembly; chr1=249250621, chr2=243199373 and chrX=155270560 matched hg19; REF checks found 27003 concordant, 0 mismatches, 1804 not-checkable and 2 non-GRCh37 records. Uncheckable records were excluded from derived mutation features.",
       "blocker": "This reference validates checkable public mutation records; it does not resolve the stored SBS96 matrix's undocumented source build or territory."
     }
-  ]
+  ],
+  "m07": {
+    "profileUrl": "https://www.cbioportal.org/api/molecular-profiles/brca_tcga_pan_can_atlas_2018_mutations",
+    "description": "Mutation data from whole exome sequencing of 1,084 Breast Invasive Carcinoma samples.",
+    "profileId": "brca_tcga_pan_can_atlas_2018_mutations",
+    "referenceGenome": "hg19",
+    "territory": "exome",
+    "profileImportDate": "2026-12-09 06:53:17",
+    "profileSha256": "2a1ec409b17cb97ec5464e30c1e6a335d11f646b6676422ff0e7b11210feff05",
+    "contentHash": "SHA-256 of LF-joined sorted compact JSON rows with sorted keys, ASCII escapes, no trailing LF",
+    "acquisition": "Additional public records for all study patients outside the original sample clinical cache. Same API endpoints and page sizes. Same redistribution restrictions as the TCGA source above.",
+    "original": {
+      "study-samples": {
+        "rows": 1084,
+        "acquiredAt": "2026-12-18T22:10:40.010989+00:00",
+        "pages": 3,
+        "bytes": 13265,
+        "sha256": "640976f253883be7139b470c9237cacd2ae0eb8aabaa406922ffd8daca60355c",
+        "contentSha256": "e5d7f3993c8210aa084d5767cec943bb315a6e143eb20880caeb901379cfaa9d"
+      },
+      "sampleClinical": {
+        "rows": 275,
+        "acquiredAt": "2026-12-18T22:10:42.127129+00:00",
+        "pages": 3,
+        "bytes": 4038,
+        "sha256": "6839c8022ad22f5b31a4d523cc5789aec11f092060750f8447ac0beb4964325b",
+        "contentSha256": "88389698aceeb5a1663487807840496c66400939b260925992be227811f9ac3b"
+      },
+      "patientClinical": {
+        "rows": 543,
+        "acquiredAt": "2026-12-18T22:10:46.681465+00:00",
+        "pages": 6,
+        "bytes": 3415,
+        "sha256": "6a638c4c31d3126b67c3d85a509a8d8327d6fe98664cd32e4a091b47901ed7f9",
+        "contentSha256": "e14a0f1f6594075d8951d7dd6c60a711d1e6f0a4564fbac22c3dffe12256438d"
+      },
+      "mutations": {
+        "rows": 28809,
+        "acquiredAt": "2026-12-18T22:11:15.003958+00:00",
+        "pages": 6,
+        "bytes": 1553044,
+        "sha256": "ccba05c5a12a02a177601057eca02b710810d9b4da37ca1a95eac73b45fa5ea3",
+        "contentSha256": "7a364f169a8a7b05f6b77faf244b230b4d6476f1ac460231ac0c9cae48ea078f"
+      }
+    },
+    "additional": {
+      "study-samples": {
+        "rows": 1084,
+        "acquiredAt": "2026-12-19T00:32:16.423177+00:00",
+        "pages": 3,
+        "bytes": 13265,
+        "sha256": "33c404141d3109a34267db005e8963f20443a97b6fd17732d014d853cf1ab4ec",
+        "contentSha256": "e5d7f3993c8210aa084d5767cec943bb315a6e143eb20880caeb901379cfaa9d"
+      },
+      "sampleClinical": {
+        "rows": 809,
+        "acquiredAt": "2026-12-19T00:32:23.988425+00:00",
+        "pages": 9,
+        "bytes": 11094,
+        "sha256": "50b12159e010324f51a786c41cbcc6eb01a299fe9ca77af469abe4bd8b985237",
+        "contentSha256": "9ef038af63bf0563f75dbf91661e94d0135af599dae99e2f2fc550a590478f47"
+      },
+      "patientClinical": {
+        "rows": 1522,
+        "acquiredAt": "2026-12-19T00:32:34.852653+00:00",
+        "pages": 16,
+        "bytes": 9100,
+        "sha256": "e4f7ce1f79ac15dd972e8e979e4ecc0717c50846251fff58efdf5dbb3fd90ea2",
+        "contentSha256": "aa71ad4761c06a3abe753ba51b78975d3ed42fd1e428117d137575230c6b36d1"
+      },
+      "mutations": {
+        "rows": 55417,
+        "acquiredAt": "2026-12-19T00:33:21.790116+00:00",
+        "pages": 12,
+        "bytes": 3039709,
+        "sha256": "406ead1056d1e15b0e8409920b4473d983e81e7163292cd38d3f926aef62313b",
+        "contentSha256": "c2588a209d04ea1bf8e875d68ff6d878a02b1e6db7f97c96c343b13d8928a85b"
+      }
+    },
+    "profileAcquiredDate": "2026-12-19",
+    "profileLocalFile": "profile.json",
+    "originalMatrixUsed": false,
+    "scope": "Research-only TCGA BRCA same-study histology. No capture BED or sample-specific callable territory.",
+    "referenceValidation": "69214 validated SBS and 9773 other REF-concordant events. Excluded 4 non-GRCh37, 973 uncheckable REF and 4262 unsupported contig/sequence records. Zero observed REF mismatches. Numeric 23/24 excluded.",
+    "evaluation": "eval/aggregates/lift.json",
+    "replay": "eval/M07.md"
+  }
 }

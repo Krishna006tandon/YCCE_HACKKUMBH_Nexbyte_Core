@@ -37,6 +37,22 @@ class SignatureTests(unittest.TestCase):
         if not (DATA_DIR / REFERENCE_FILENAME).is_file():
             self.skipTest("Set MED03_DATA_DIR to the local COSMIC reference directory")
 
+    def test_sparse_context_roundtrip_for_both_solvers(self):
+        import tempfile
+        from eval.recovery_stress import fixture
+        self.require_reference()
+        counts = np.zeros(96, dtype=int)
+        counts[[0, 32, 95]] = [5, 6, 7]
+        with tempfile.TemporaryDirectory() as tmp:
+            variants, _ = fixture(self.channels, counts, Path(tmp))
+        for method in ("nnls", "em"):
+            result = analyze(variants, dict(dataDir=DATA_DIR, genomeBuild="GRCh37",
+                                            territory="exome", signatureSolver=method))
+            self.assertEqual(result["status"], "partial")
+            self.assertTrue(any("unstable" in x for x in result["limitations"]))
+            self.assertEqual([row["count"] for row in result["sbs96"]], counts.tolist())
+            self.assertAlmostEqual(sum(row["fraction"] for row in result["weights"]), 1.)
+
     def test_reference_has_validated_96_by_86_shape(self):
         self.require_reference()
         self.assertEqual(len(self.channels), 96)

@@ -1,0 +1,109 @@
+{
+  "syntheticOnly": true,
+  "seed": 7120253,
+  "solver": [
+    "nnls",
+    1.0
+  ],
+  "inputDigest": "16d2cc22fdb7a3e79e7c6d209c1543a302f4159d756b550becd0ac6063f30b80",
+  "overall": {
+    "weight": {
+      "count": 36,
+      "mean": 0.9655252414777045,
+      "median": 0.991614315765899,
+      "minimum": 0.660230089193369,
+      "atLeast090": 34,
+      "percentAtLeast090": 94.44444444444444
+    },
+    "meanReconstruction": 0.9809709247852252,
+    "meanTotalVariation": 0.13243630793261707
+  },
+  "byGroup": {
+    "SBS14+SBS10a+SBS10b": {
+      "weight": {
+        "count": 12,
+        "mean": 0.985525679373107,
+        "median": 0.992513230014104,
+        "minimum": 0.9266350217687696,
+        "atLeast090": 12,
+        "percentAtLeast090": 100.0
+      },
+      "meanReconstruction": 0.993536451019704,
+      "meanTotalVariation": 0.09087553147799408
+    },
+    "SBS20+SBS21": {
+      "weight": {
+        "count": 12,
+        "mean": 0.9748345589081482,
+        "median": 0.9975321772329055,
+        "minimum": 0.9084869190380563,
+        "atLeast090": 12,
+        "percentAtLeast090": 100.0
+      },
+      "meanReconstruction": 0.9727519346119043,
+      "meanTotalVariation": 0.1047323485659407
+    },
+    "SBS36+SBS18": {
+      "weight": {
+        "count": 12,
+        "mean": 0.9362154861518581,
+        "median": 0.9772405894170506,
+        "minimum": 0.660230089193369,
+        "atLeast090": 10,
+        "percentAtLeast090": 83.33333333333333
+      },
+      "meanReconstruction": 0.9766243887240672,
+      "meanTotalVariation": 0.20170104375391637
+    }
+  },
+  "byBurden": {
+    "50": {
+      "weight": {
+        "count": 9,
+        "mean": 0.9256425274499763,
+        "median": 0.9602193395675124,
+        "minimum": 0.660230089193369,
+        "atLeast090": 8,
+        "percentAtLeast090": 88.88888888888889
+      },
+      "meanReconstruction": 0.9476327618357221,
+      "meanTotalVariation": 0.21310858784323078
+    },
+    "150": {
+      "weight": {
+        "count": 9,
+        "mean": 0.9469127818092902,
+        "median": 0.9630342748542291,
+        "minimum": 0.8679817720158173,
+        "atLeast090": 8,
+        "percentAtLeast090": 88.88888888888889
+      },
+      "meanReconstruction": 0.9815834265526965,
+      "meanTotalVariation": 0.19689269186364194
+    },
+    "750": {
+      "weight": {
+        "count": 9,
+        "mean": 0.993067650898219,
+        "median": 0.9974228480989694,
+        "minimum": 0.9672346881502579,
+        "atLeast090": 9,
+        "percentAtLeast090": 100.0
+      },
+      "meanReconstruction": 0.9953675782966739,
+      "meanTotalVariation": 0.07142252107886776
+    },
+    "5000": {
+      "weight": {
+        "count": 9,
+        "mean": 0.9964780057533326,
+        "median": 0.9991120542046876,
+        "minimum": 0.9872464906838434,
+        "atLeast090": 9,
+        "percentAtLeast090": 100.0
+      },
+      "meanReconstruction": 0.9992999324558086,
+      "meanTotalVariation": 0.048321430944727746
+    }
+  }
+}
