@@ -49,6 +49,12 @@ export function engineReportCsv(report) {
   return [["path", "value"], ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }
 
+// Adapt the filename convention from the main-branch report exporter to run IDs.
+export function reportFilename(report, extension) {
+  const run = String(report.runId || "local").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 64);
+  return `clonalforecaster-${run}.${extension}`;
+}
+
 function download(content, name, type) {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const link = document.createElement("a");
@@ -142,8 +148,8 @@ export default function ResearchReport({ response }) {
       <div className="report-toolbar no-print">
         <div><strong>Research report</strong><span>Generated from the current local engine response only.</span></div>
         <div className="report-actions">
-          <button type="button" className="btn secondary" onClick={() => download(JSON.stringify(report, null, 2) + "\n", "clonalforecaster-engine-report.json", "application/json")}>Export JSON</button>
-          <button type="button" className="btn secondary" onClick={() => download(engineReportCsv(report), "clonalforecaster-engine-report.csv", "text/csv;charset=utf-8")}>Export CSV</button>
+          <button type="button" className="btn secondary" onClick={() => download(JSON.stringify(report, null, 2) + "\n", reportFilename(report, "json"), "application/json")}>Export JSON</button>
+          <button type="button" className="btn secondary" onClick={() => download(engineReportCsv(report), reportFilename(report, "csv"), "text/csv;charset=utf-8")}>Export CSV</button>
           <button type="button" className="btn primary" onClick={() => window.print()}>Print / Save PDF</button>
         </div>
       </div>
