@@ -1,0 +1,9 @@
+##cancer_type=PAAD (Pancreatic Ductal Adenocarcinoma)
+##source=MED-03 Demo Patient Report
+Hugo_Symbol	Chromosome	Start_Position	End_Position	Variant_Classification	Variant_Type	Reference_Allele	Tumor_Seq_Allele2	Tumor_Sample_Barcode	t_alt_count	t_depth
+KRAS	chr12	25398284	25398284	Missense_Mutation	SNP	C	A	TCGA-5L-AAT0-01	72	100
+TP53	chr17	7577121	7577121	Missense_Mutation	SNP	C	T	TCGA-5L-AAT0-01	49	100
+CFAP74	chr1	1921651	1921651	Missense_Mutation	SNP	C	T	TCGA-5L-AAT0-01	31	100
+DISP3	chr1	11538210	11538210	Missense_Mutation	SNP	G	A	TCGA-5L-AAT0-01	19	100
+PER3	chr1	7889210	7889210	Missense_Mutation	SNP	T	C	TCGA-5L-AAT0-01	12	100
+LUZP1	chr1	23415610	23415610	Missense_Mutation	SNP	C	T	TCGA-5L-AAT0-01	7	100

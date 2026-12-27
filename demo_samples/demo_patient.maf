@@ -1,0 +1,12 @@
+##cancer_type=BRCA (Breast Invasive Carcinoma)
+##source=MED-03 Demo Patient Report
+Hugo_Symbol	Chromosome	Start_Position	End_Position	Variant_Classification	Variant_Type	Reference_Allele	Tumor_Seq_Allele2	Tumor_Sample_Barcode	t_alt_count	t_depth
+TP53	chr17	7577121	7577121	Missense_Mutation	SNP	G	A	TCGA-3C-AALI-01	68	100
+BRCA1	chr17	41245466	41245466	Frame_Shift_Del	DEL	CT	C	TCGA-3C-AALI-01	52	100
+CFAP74	chr1	1921651	1921651	Missense_Mutation	SNP	C	T	TCGA-3C-AALI-01	34	100
+CASZ1	chr1	10701122	10701122	Missense_Mutation	SNP	C	T	TCGA-3C-AALI-01	29	100
+UBR4	chr1	19422110	19422110	Missense_Mutation	SNP	G	A	TCGA-3C-AALI-01	16	100
+MIIP	chr1	12082540	12082540	Missense_Mutation	SNP	C	G	TCGA-3C-AALI-01	11	100
+PEX14	chr1	10591244	10591244	Silent	SNP	T	C	TCGA-3C-AALI-01	9	100
+EPHA8	chr1	22915410	22915410	Missense_Mutation	SNP	C	T	TCGA-3C-AALI-01	6	100
+KIF17	chr1	20994121	20994121	Missense_Mutation	SNP	A	G	TCGA-3C-AALI-01	4	100

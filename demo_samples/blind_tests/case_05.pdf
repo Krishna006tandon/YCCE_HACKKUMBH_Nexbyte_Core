@@ -1,0 +1,47 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 481 >>
+stream
+BT
+/F1 11 Tf
+50 760 Td
+16 TL
+(ONCOLOGY GENOMIC PANEL REPORT - BLIND CASE 05) Tj
+T* (Case ID: BLIND-S05-2026) Tj
+T* (Primary Site: Head and Neck \\(HNSC\\)) Tj
+T* (Identified Variants:) Tj
+T* (  - TP53 \\(c.743G>A, founder variant\\)) Tj
+T* (  - PIK3CA \\(c.1633G>A\\)) Tj
+T* (  - CFAP74 \\(missense\\)) Tj
+T* (  - CASZ1 \\(missense\\)) Tj
+T* (  - UBR4 \\(missense\\)) Tj
+T* (  - MIIP \\(missense\\)) Tj
+T* (Note: Blind evaluation sample for resistance & lineage forecasting.) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000773 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+843
+%%EOF

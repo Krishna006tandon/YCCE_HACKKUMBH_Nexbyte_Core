@@ -1,0 +1,60 @@
+{
+  "project": "Med-03 Pharmacogenomics Pipeline (HackKumbh 2026)",
+  "created_at": "2026-12-18T17:59:33.179579",
+  "total_files": 13,
+  "files": [
+    {
+      "file": "model1_sbs96_matrix_hq90.csv",
+      "size_mb": 0.02
+    },
+    {
+      "file": "model1_cosmic_activities_hq90.csv",
+      "size_mb": 0.01
+    },
+    {
+      "file": "model1_cosmic_stats_hq90.csv",
+      "size_mb": 0.0
+    },
+    {
+      "file": "model1_sbs96_matrix.csv",
+      "size_mb": 0.06
+    },
+    {
+      "file": "model1_cosmic_activities.csv",
+      "size_mb": 0.05
+    },
+    {
+      "file": "model1_cosmic_validation_stats.csv",
+      "size_mb": 0.02
+    },
+    {
+      "file": "clonal_tree_and_fishplot.png",
+      "size_mb": 0.35
+    },
+    {
+      "file": "model3_cisplatin_best.pkl",
+      "size_mb": 0.48
+    },
+    {
+      "file": "model3_cisplatin_best_predictions.csv",
+      "size_mb": 0.0
+    },
+    {
+      "file": "model3_cisplatin_model_metrics.csv",
+      "size_mb": 0.0
+    },
+    {
+      "file": "model3_cisplatin_top100_features.csv",
+      "size_mb": 0.0
+    },
+    {
+      "file": "model3_all_drugs_bundle.pkl",
+      "size_mb": 54.59
+    },
+    {
+      "file": "multi_drug_metrics.csv",
+      "size_mb": 0.02
+    }
+  ],
+  "missing_optional": []
+}
