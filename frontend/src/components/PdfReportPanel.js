@@ -230,6 +230,7 @@ export default function PdfReportPanel({ externalResult = null, externalBusy = f
 
       <BodyHeatmap
         matchedTissues={result?.matched_tissues || []}
+        matchedGenes={result?.matched_genes || []}
         resistanceStatus={result?.cisplatin_prediction?.status || ""}
         predictedIc50={result?.cisplatin_prediction?.predicted_ln_ic50 ?? null}
       />

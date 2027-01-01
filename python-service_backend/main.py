@@ -1142,3 +1142,112 @@ def get_evidence(genes: str = ""):
         "evidence": records,
         "top_model_features": top_features,
     }
+
+
+class BodyMapInput(BaseModel):
+    genes: List[str] = []
+    drug: str = "Cisplatin"
+
+
+_PRIORITY_DRUGS = [
+    "Cisplatin",
+    "Paclitaxel",
+    "Olaparib",
+    "Gemcitabine",
+    "Docetaxel",
+    "Carboplatin",
+    "Doxorubicin",
+    "5-Fluorouracil",
+    "Temozolomide",
+    "Erlotinib",
+]
+
+
+@app.post("/predict-body-map")
+def predict_body_map(payload: BodyMapInput):
+    # Resolve selected drug bundle
+    available_drugs = []
+    if all_drugs_bundle:
+        all_names = sorted(all_drugs_bundle.keys())
+        priority = [d for d in _PRIORITY_DRUGS if d in all_drugs_bundle]
+        rest = [d for d in all_names if d not in priority]
+        available_drugs = priority + rest
+    elif cisplatin_bundle:
+        available_drugs = [cisplatin_bundle.get("drug", "Cisplatin")]
+
+    selected_drug = (payload.drug or "Cisplatin").strip()
+    if all_drugs_bundle and selected_drug in all_drugs_bundle:
+        info = all_drugs_bundle[selected_drug]
+        model = info["model"]
+        feature_cols = info["features"]
+        threshold = float(info.get("threshold", 3.542))
+    elif cisplatin_bundle and (selected_drug.lower() == "cisplatin" or not all_drugs_bundle):
+        selected_drug = cisplatin_bundle.get("drug", "Cisplatin")
+        model = cisplatin_bundle["model"]
+        feature_cols = cisplatin_bundle["features"]
+        threshold = float(cisplatin_bundle.get("threshold", 3.542))
+    elif all_drugs_bundle:
+        selected_drug = available_drugs[0]
+        info = all_drugs_bundle[selected_drug]
+        model = info["model"]
+        feature_cols = info["features"]
+        threshold = float(info.get("threshold", 3.542))
+    else:
+        raise HTTPException(status_code=500, detail="No trained drug resistance model loaded.")
+
+    feature_set = set(feature_cols)
+    matched_genes = []
+    for g in payload.genes or []:
+        gu = g.strip()
+        if gu in feature_set and not gu.startswith("TISSUE_") and gu not in matched_genes:
+            matched_genes.append(gu)
+
+    tissue_cols = [f for f in feature_cols if f.startswith("TISSUE_")]
+    organs = {}
+
+    for t_col in tissue_cols:
+        tissue_name = t_col.replace("TISSUE_", "")
+        # Batch predict: row 0 = full profile, rows 1..k = leave-one-gene-out
+        rows = []
+        base_row = {c: 0 for c in feature_cols}
+        base_row[t_col] = 1
+        for g in matched_genes:
+            base_row[g] = 1
+        rows.append(base_row)
+
+        gene_sample = matched_genes[:8]
+        for g in gene_sample:
+            loo_row = dict(base_row)
+            loo_row[g] = 0
+            rows.append(loo_row)
+
+        batch_df = pd.DataFrame(rows, columns=feature_cols)
+        preds = model.predict(batch_df)
+        pred_ic50 = float(preds[0])
+
+        attributions = []
+        for idx, g in enumerate(gene_sample):
+            delta = pred_ic50 - float(preds[idx + 1])
+            if abs(delta) >= 0.001:
+                attributions.append({
+                    "gene": g,
+                    "delta": round(delta, 3),
+                    "direction": "resistance" if delta > 0 else "sensitivity",
+                })
+        attributions.sort(key=lambda x: abs(x["delta"]), reverse=True)
+
+        status = "Resistant" if pred_ic50 >= threshold else "Sensitive"
+        organs[tissue_name] = {
+            "tissue_feature": t_col,
+            "predicted_ln_ic50": round(pred_ic50, 3),
+            "status": status,
+            "top_genes": attributions[:4],
+        }
+
+    return {
+        "drug": selected_drug,
+        "threshold": round(threshold, 3),
+        "matched_genes": matched_genes,
+        "available_drugs": available_drugs[:40],
+        "organs": organs,
+    }

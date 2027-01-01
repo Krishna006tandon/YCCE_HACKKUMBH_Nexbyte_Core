@@ -32,6 +32,12 @@ export const predictAllDrugs = async (genes, tissues) => {
   return data;
 };
 
+// 3b. Real multi-organ body heatmap predictions + leave-one-gene-out attribution
+export const predictBodyMap = async (genes = [], drug = "Cisplatin") => {
+  const { data } = await axios.post(`${API_BASE}/predict-body-map`, { genes, drug });
+  return data;
+};
+
 // 4. COSMIC v3.4 signatures by sample ID
 export const getSignatures = async (sampleId) => {
   const { data } = await axios.get(`${API_BASE}/signatures/${encodeURIComponent(sampleId)}`);

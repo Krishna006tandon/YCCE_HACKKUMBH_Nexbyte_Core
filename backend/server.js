@@ -164,6 +164,24 @@ app.post("/api/predict-all-drugs", async (req, res) => {
   }
 });
 
+// Multi-Organ Body Heatmap -> Per-Tissue ln(IC50) + Gene Attribution
+app.post("/api/predict-body-map", async (req, res) => {
+  try {
+    const { genes = [], drug = "Cisplatin" } = req.body || {};
+    const { data } = await axios.post(
+      `${PYTHON_API}/predict-body-map`,
+      { genes, drug },
+      { timeout: ML_TIMEOUT }
+    );
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({
+      error: "Body heatmap prediction failed",
+      details: err.response?.data || err.message,
+    });
+  }
+});
+
 // Get COSMIC v3.4 Signatures for a Sample
 app.get("/api/signatures/:sampleId", async (req, res) => {
   try {
